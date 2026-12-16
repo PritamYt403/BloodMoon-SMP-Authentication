@@ -1,0 +1,29 @@
+
+name: BloodMoonPolice
+version: '1.0.0'
+main: com.bloodmoon.police.BloodMoonPolice
+api-version: '26.3'
+
+author: PritamGaming
+description: BloodMoon SMP Authentication System
+
+softdepend:
+  - LuckPerms
+  - BloodGuard
+  - Geyser-Spigot
+  - floodgate
+
+commands:
+  login:
+    description: Login to your account
+    usage: /login <password>
+
+  register:
+    description: Register your account
+    usage: /register <password> <confirm>
+
+  changepassword:
+    description: Change your password
+    usage: /changepassword <old> <new>
+    aliases:
+      - changepass

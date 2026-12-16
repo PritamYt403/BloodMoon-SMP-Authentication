@@ -2,6 +2,7 @@
 package com.bloodmoon.police;
 
 import org.bukkit.ChatColor;
+import org.bukkit.Sound;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
@@ -10,9 +11,14 @@ import org.bukkit.entity.Player;
 public final class RegisterManager implements CommandExecutor {
 
     private final AuthManager authManager;
+    private final BossBarManager bossBarManager;
 
-    public RegisterManager(AuthManager authManager) {
+    public RegisterManager(
+            AuthManager authManager,
+            BossBarManager bossBarManager
+    ) {
         this.authManager = authManager;
+        this.bossBarManager = bossBarManager;
     }
 
     @Override
@@ -22,7 +28,6 @@ public final class RegisterManager implements CommandExecutor {
             String label,
             String[] args
     ) {
-
         if (!(sender instanceof Player player)) {
             sender.sendMessage("Players only.");
             return true;
@@ -36,9 +41,7 @@ public final class RegisterManager implements CommandExecutor {
         }
 
         if (!args[0].equals(args[1])) {
-            player.sendMessage(
-                    ChatColor.RED + "Passwords do not match."
-            );
+            player.sendMessage(ChatColor.RED + "Passwords do not match.");
             return true;
         }
 
@@ -51,36 +54,49 @@ public final class RegisterManager implements CommandExecutor {
         switch (result) {
 
             case SUCCESS -> {
-                player.sendMessage(
-                        ChatColor.GREEN + "Registration successful!"
-                );
+                bossBarManager.stop(player);
+
+                player.sendMessage("§8§m--------------------------------");
+                player.sendMessage("§d§l BLOODMOON SMP");
+                player.sendMessage("§a✔ Registration Successful!");
+                player.sendMessage("§7Your account has been created.");
+                player.sendMessage("§7Enjoy playing on BloodMoon SMP!");
+                player.sendMessage("§8§m--------------------------------");
 
                 player.sendTitle(
-                        ChatColor.GREEN + "REGISTERED",
-                        ChatColor.GRAY + "Welcome to BloodMoon SMP",
-                        10, 40, 10
+                        "§a§lREGISTER SUCCESS",
+                        "§7Welcome to BloodMoon SMP",
+                        10, 50, 10
+                );
+
+                player.playSound(
+                        player.getLocation(),
+                        Sound.UI_TOAST_CHALLENGE_COMPLETE,
+                        1.0f,
+                        1.0f
                 );
             }
 
             case INVALID_PASSWORD ->
-                    player.sendMessage(ChatColor.RED
-                            + "Password must be at least 8 characters.");
+                    player.sendMessage(
+                            "§cPassword must be at least 8 characters."
+                    );
 
             case ALREADY_REGISTERED ->
-                    player.sendMessage(ChatColor.RED
-                            + "You already have an account. Use /login.");
+                    player.sendMessage(
+                            "§cYou already have an account. Use /login."
+                    );
 
             case ALREADY_AUTHENTICATED ->
-                    player.sendMessage(ChatColor.YELLOW
-                            + "You are already authenticated.");
+                    player.sendMessage("§eYou are already authenticated.");
 
             case DATABASE_ERROR ->
-                    player.sendMessage(ChatColor.RED
-                            + "Database error. Contact an administrator.");
+                    player.sendMessage(
+                            "§cDatabase error. Contact an administrator."
+                    );
 
             default ->
-                    player.sendMessage(ChatColor.RED
-                            + "Registration failed.");
+                    player.sendMessage("§cRegistration failed.");
         }
 
         return true;

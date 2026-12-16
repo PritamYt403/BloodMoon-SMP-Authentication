@@ -11,14 +11,19 @@ repositories {
     mavenCentral()
 
     maven {
+        name = 'papermc'
         url = 'https://repo.papermc.io/repository/maven-public/'
     }
 }
 
 dependencies {
-    compileOnly 'io.papermc.paper:paper-api:26.3.build.+'
+    // Paper Minecraft 26.3 Stable API
+    compileOnly 'io.papermc.paper:paper-api:26.3.build.273-stable'
 
+    // SQLite database
     implementation 'org.xerial:sqlite-jdbc:3.50.3.0'
+
+    // BCrypt password hashing
     implementation 'org.mindrot:jbcrypt:0.4'
 }
 
@@ -33,7 +38,7 @@ tasks.withType(JavaCompile).configureEach {
     options.release = 25
 }
 
-shadowJar {
+tasks.shadowJar {
     archiveClassifier.set('')
 
     relocate(
@@ -42,6 +47,6 @@ shadowJar {
     )
 }
 
-build {
-    dependsOn shadowJar
+tasks.build {
+    dependsOn tasks.shadowJar
 }

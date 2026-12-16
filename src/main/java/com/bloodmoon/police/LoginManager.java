@@ -12,13 +12,16 @@ public final class LoginManager implements CommandExecutor {
 
     private final AuthManager authManager;
     private final BossBarManager bossBarManager;
+    private final LoginAttemptManager loginAttemptManager;
 
     public LoginManager(
             AuthManager authManager,
-            BossBarManager bossBarManager
+            BossBarManager bossBarManager,
+            LoginAttemptManager loginAttemptManager
     ) {
         this.authManager = authManager;
         this.bossBarManager = bossBarManager;
+        this.loginAttemptManager = loginAttemptManager;
     }
 
     @Override
@@ -44,6 +47,7 @@ public final class LoginManager implements CommandExecutor {
         switch (result) {
 
             case SUCCESS -> {
+                loginAttemptManager.reset(player.getUniqueId());
                 bossBarManager.stop(player);
 
                 player.sendMessage("§8§m--------------------------------");
@@ -73,10 +77,12 @@ public final class LoginManager implements CommandExecutor {
                     player.sendMessage("§cYou are not registered. Use /register.");
 
             case WRONG_PASSWORD ->
-                    player.sendMessage("§cIncorrect password.");
+                    loginAttemptManager.recordFailure(player);
 
             case DATABASE_ERROR ->
-                    player.sendMessage("§cDatabase error. Contact an administrator.");
+                    player.sendMessage(
+                            "§cDatabase error. Contact an administrator."
+                    );
 
             default ->
                     player.sendMessage("§cLogin failed.");

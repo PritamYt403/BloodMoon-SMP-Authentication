@@ -93,7 +93,8 @@ public final class BloodMoonPolice extends JavaPlugin {
 
         // Never suggest passwords in tab completion.
         command.setTabCompleter(
-                (sender, alias, args) -> Collections.emptyList()
+                (sender, commandObject, alias, args) ->
+                        Collections.emptyList()
         );
     }
 

@@ -1,0 +1,14 @@
+
+# BloodMoonPolice Configuration
+
+auth:
+  timeout-seconds: 60
+  max-login-attempts: 3
+
+sound:
+  enabled: true
+
+backup:
+  enabled: true
+  interval-hours: 1
+  max-backups: 20

@@ -14,6 +14,7 @@ public final class BloodMoonPolice extends JavaPlugin {
     private SessionManager sessions;
     private AuthManager authManager;
     private BossBarManager bossBarManager;
+    private LoginAttemptManager loginAttemptManager;
 
     @Override
     public void onEnable() {
@@ -32,11 +33,17 @@ public final class BloodMoonPolice extends JavaPlugin {
 
         sessions = new SessionManager();
         authManager = new AuthManager(database, sessions);
+
         bossBarManager = new BossBarManager(this, authManager);
+        loginAttemptManager = new LoginAttemptManager(this);
 
         registerCommand(
                 "login",
-                new LoginManager(authManager, bossBarManager)
+                new LoginManager(
+                        authManager,
+                        bossBarManager,
+                        loginAttemptManager
+                )
         );
 
         registerCommand(
@@ -91,7 +98,6 @@ public final class BloodMoonPolice extends JavaPlugin {
 
         command.setExecutor(executor);
 
-        // Never suggest passwords in tab completion.
         command.setTabCompleter(
                 (sender, commandObject, alias, args) ->
                         Collections.emptyList()
@@ -135,5 +141,9 @@ public final class BloodMoonPolice extends JavaPlugin {
 
     public BossBarManager getBossBarManager() {
         return bossBarManager;
+    }
+
+    public LoginAttemptManager getLoginAttemptManager() {
+        return loginAttemptManager;
     }
 }

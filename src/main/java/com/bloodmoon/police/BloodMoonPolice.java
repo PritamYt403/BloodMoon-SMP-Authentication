@@ -6,6 +6,7 @@ import org.bukkit.command.PluginCommand;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.sql.SQLException;
+import java.util.Collections;
 
 public final class BloodMoonPolice extends JavaPlugin {
 
@@ -18,7 +19,6 @@ public final class BloodMoonPolice extends JavaPlugin {
     public void onEnable() {
         saveDefaultConfig();
 
-        // Initialize database safely
         try {
             database = new DatabaseManager(this);
         } catch (Exception exception) {
@@ -26,17 +26,14 @@ public final class BloodMoonPolice extends JavaPlugin {
                     "Could not safely open authentication database."
             );
             exception.printStackTrace();
-
             getServer().getPluginManager().disablePlugin(this);
             return;
         }
 
-        // Initialize managers
         sessions = new SessionManager();
         authManager = new AuthManager(database, sessions);
         bossBarManager = new BossBarManager(this, authManager);
 
-        // Register commands
         registerCommand(
                 "login",
                 new LoginManager(authManager, bossBarManager)
@@ -52,15 +49,28 @@ public final class BloodMoonPolice extends JavaPlugin {
                 new ChangePasswordManager(authManager)
         );
 
-        // Register login listener
         getServer().getPluginManager().registerEvents(
                 new LoginListener(this, authManager, bossBarManager),
                 this
         );
 
-        // Register authentication protection listener
         getServer().getPluginManager().registerEvents(
-                new RegisterListener(authManager),
+                new MovementListener(authManager),
+                this
+        );
+
+        getServer().getPluginManager().registerEvents(
+                new ChatListener(this, authManager),
+                this
+        );
+
+        getServer().getPluginManager().registerEvents(
+                new CommandProtectionListener(authManager),
+                this
+        );
+
+        getServer().getPluginManager().registerEvents(
+                new InteractionListener(authManager),
                 this
         );
 
@@ -80,28 +90,26 @@ public final class BloodMoonPolice extends JavaPlugin {
         }
 
         command.setExecutor(executor);
+
+        // Never suggest passwords in tab completion.
+        command.setTabCompleter(
+                (sender, alias, args) -> Collections.emptyList()
+        );
     }
 
     @Override
     public void onDisable() {
-
-        // Stop all bossbars and their tasks
         if (bossBarManager != null) {
             bossBarManager.stopAll();
         }
 
-        // Clear all authenticated sessions
         if (sessions != null) {
             sessions.clearAll();
         }
 
-        // Safely close database
         if (database != null) {
             try {
                 database.close();
-                getLogger().info(
-                        "Authentication database closed successfully."
-                );
             } catch (SQLException exception) {
                 getLogger().severe(
                         "Database close failed: "
@@ -112,22 +120,18 @@ public final class BloodMoonPolice extends JavaPlugin {
         }
     }
 
-    // Database getter
     public DatabaseManager getDatabaseManager() {
         return database;
     }
 
-    // Authentication manager getter
     public AuthManager getAuthManager() {
         return authManager;
     }
 
-    // Session manager getter
     public SessionManager getSessionManager() {
         return sessions;
     }
 
-    // Bossbar manager getter
     public BossBarManager getBossBarManager() {
         return bossBarManager;
     }

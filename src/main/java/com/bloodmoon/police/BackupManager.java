@@ -1,0 +1,181 @@
+
+package com.bloodmoon.police;
+
+import org.bukkit.Bukkit;
+import org.bukkit.scheduler.BukkitTask;
+
+import java.nio.file.*;
+import java.sql.*;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
+import java.util.Comparator;
+import java.util.List;
+import java.util.stream.Stream;
+
+public final class BackupManager {
+
+    private static final DateTimeFormatter FORMATTER =
+            DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss")
+                    .withZone(ZoneOffset.UTC);
+
+    private final BloodMoonPolice plugin;
+    private final DatabaseManager database;
+
+    private BukkitTask backupTask;
+
+    public BackupManager(
+            BloodMoonPolice plugin,
+            DatabaseManager database
+    ) {
+        this.plugin = plugin;
+        this.database = database;
+    }
+
+    public void start() {
+        if (!plugin.getConfig().getBoolean("backup.enabled", true)) {
+            plugin.getLogger().info("Automatic backups are disabled.");
+            return;
+        }
+
+        long intervalHours = Math.max(
+                1,
+                plugin.getConfig().getLong("backup.interval-hours", 1)
+        );
+
+        long intervalTicks = intervalHours * 60L * 60L * 20L;
+
+        backupTask = Bukkit.getScheduler().runTaskTimerAsynchronously(
+                plugin,
+                () -> {
+                    try {
+                        createBackup();
+                    } catch (Exception exception) {
+                        plugin.getLogger().severe(
+                                "Automatic database backup failed: "
+                                        + exception.getMessage()
+                        );
+                        exception.printStackTrace();
+                    }
+                },
+                20L,
+                intervalTicks
+        );
+
+        plugin.getLogger().info(
+                "Automatic database backup enabled. Interval: "
+                        + intervalHours + " hour(s)."
+        );
+    }
+
+    public synchronized Path createBackup() throws Exception {
+        Path backupFolder = plugin.getDataFolder()
+                .toPath()
+                .resolve("backups");
+
+        Files.createDirectories(backupFolder);
+
+        String timestamp = FORMATTER.format(Instant.now());
+
+        Path temporary = backupFolder.resolve(
+                "auth-" + timestamp + ".tmp.db"
+        );
+
+        Path destination = backupFolder.resolve(
+                "auth-" + timestamp + ".db"
+        );
+
+        try {
+            database.createBackup(temporary);
+
+            verifyBackup(temporary);
+
+            Files.move(
+                    temporary,
+                    destination,
+                    StandardCopyOption.ATOMIC_MOVE
+            );
+
+            retainBackups(backupFolder);
+
+            plugin.getLogger().info(
+                    "Verified database backup created: "
+                            + destination.getFileName()
+            );
+
+            return destination;
+
+        } catch (Exception exception) {
+            Files.deleteIfExists(temporary);
+            throw exception;
+        }
+    }
+
+    private void verifyBackup(Path backup) throws SQLException {
+        String url = "jdbc:sqlite:" + backup.toAbsolutePath();
+
+        try (Connection testConnection =
+                     DriverManager.getConnection(url);
+             Statement statement = testConnection.createStatement()) {
+
+            try (ResultSet result =
+                         statement.executeQuery("PRAGMA integrity_check")) {
+
+                if (!result.next()
+                        || !"ok".equalsIgnoreCase(result.getString(1))) {
+                    throw new SQLException(
+                            "Backup integrity verification failed."
+                    );
+                }
+
+                if (result.next()) {
+                    throw new SQLException(
+                            "Backup integrity check returned unexpected results."
+                    );
+                }
+            }
+
+            try (ResultSet result =
+                         statement.executeQuery(
+                                 "SELECT COUNT(*) FROM players"
+                         )) {
+
+                if (!result.next()) {
+                    throw new SQLException(
+                            "Backup player table verification failed."
+                    );
+                }
+            }
+        }
+    }
+
+    private void retainBackups(Path folder) throws Exception {
+        int maximum = Math.max(
+                1,
+                plugin.getConfig().getInt("backup.max-backups", 20)
+        );
+
+        List<Path> backups;
+
+        try (Stream<Path> stream = Files.list(folder)) {
+            backups = stream
+                    .filter(path -> path.getFileName().toString()
+                            .matches("auth-\\d{4}-\\d{2}-\\d{2}_\\d{2}-\\d{2}-\\d{2}\\.db"))
+                    .sorted(Comparator.comparing(
+                            path -> path.getFileName().toString()
+                    ).reversed())
+                    .toList();
+        }
+
+        for (int i = maximum; i < backups.size(); i++) {
+            Files.deleteIfExists(backups.get(i));
+        }
+    }
+
+    public void stop() {
+        if (backupTask != null) {
+            backupTask.cancel();
+            backupTask = null;
+        }
+    }
+}

@@ -1,3 +1,4 @@
+
 package com.bloodmoon.police;
 
 import org.bukkit.Bukkit;
@@ -58,6 +59,9 @@ public final class RegisterManager implements CommandExecutor {
 
         UUID uuid = player.getUniqueId();
 
+        long generation =
+                loginAttemptManager.getConnectionGeneration(uuid);
+
         if (!loginAttemptManager.beginAttempt(uuid)) {
             player.sendMessage(
                     ChatColor.YELLOW
@@ -78,7 +82,7 @@ public final class RegisterManager implements CommandExecutor {
 
                     runOnMainThread(() -> {
 
-                        if (!player.isOnline()) {
+                        if (!isCurrentConnection(player, generation)) {
                             loginAttemptManager.endAttempt(uuid);
                             return;
                         }
@@ -116,7 +120,7 @@ public final class RegisterManager implements CommandExecutor {
 
                             runOnMainThread(() -> {
 
-                                if (!player.isOnline()) {
+                                if (!isCurrentConnection(player, generation)) {
                                     loginAttemptManager.endAttempt(uuid);
                                     return;
                                 }
@@ -139,6 +143,7 @@ public final class RegisterManager implements CommandExecutor {
                                 handleRegistrationResult(
                                         player,
                                         uuid,
+                                        generation,
                                         result
                                 );
                             });
@@ -152,8 +157,14 @@ public final class RegisterManager implements CommandExecutor {
     private void handleRegistrationResult(
             Player player,
             UUID uuid,
+            long generation,
             AuthManager.Result result
     ) {
+        if (!isCurrentConnection(player, generation)) {
+            loginAttemptManager.endAttempt(uuid);
+            return;
+        }
+
         switch (result) {
 
             case SUCCESS -> {
@@ -212,6 +223,18 @@ public final class RegisterManager implements CommandExecutor {
         }
 
         loginAttemptManager.endAttempt(uuid);
+    }
+
+    private boolean isCurrentConnection(
+            Player player,
+            long generation
+    ) {
+        return plugin.isEnabled()
+                && player.isOnline()
+                && loginAttemptManager.isCurrentConnection(
+                        player.getUniqueId(),
+                        generation
+                );
     }
 
     private void runOnMainThread(Runnable task) {

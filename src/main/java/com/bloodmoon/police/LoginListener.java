@@ -12,8 +12,6 @@ import org.bukkit.event.player.PlayerQuitEvent;
 
 import java.sql.SQLException;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ConcurrentMap;
 
 public final class LoginListener implements Listener {
 
@@ -21,9 +19,6 @@ public final class LoginListener implements Listener {
     private final AuthManager authManager;
     private final BossBarManager bossBarManager;
     private final LoginAttemptManager loginAttemptManager;
-
-    private final ConcurrentMap<UUID, Long> joinGenerations =
-            new ConcurrentHashMap<>();
 
     public LoginListener(
             BloodMoonPolice plugin,
@@ -43,11 +38,8 @@ public final class LoginListener implements Listener {
         Player player = event.getPlayer();
         UUID uuid = player.getUniqueId();
 
-        long generation = joinGenerations.merge(
-                uuid,
-                1L,
-                Long::sum
-        );
+        long generation =
+                loginAttemptManager.startConnection(uuid);
 
         Bukkit.getScheduler().runTaskAsynchronously(
                 plugin,
@@ -170,16 +162,12 @@ public final class LoginListener implements Listener {
             Player player,
             long generation
     ) {
-        if (!plugin.isEnabled() || !player.isOnline()) {
-            return false;
-        }
-
-        Long currentGeneration = joinGenerations.get(
-                player.getUniqueId()
-        );
-
-        return currentGeneration != null
-                && currentGeneration == generation;
+        return plugin.isEnabled()
+                && player.isOnline()
+                && loginAttemptManager.isCurrentConnection(
+                        player.getUniqueId(),
+                        generation
+                );
     }
 
     private void runOnMainThread(Runnable task) {
@@ -197,14 +185,8 @@ public final class LoginListener implements Listener {
         Player player = event.getPlayer();
         UUID uuid = player.getUniqueId();
 
-        // Invalidate any pending database task from this connection.
-        joinGenerations.merge(
-                uuid,
-                1L,
-                Long::sum
-        );
+        loginAttemptManager.invalidateConnection(uuid);
 
-        // Keep failed login attempts when the player disconnects.
         authManager.logout(uuid);
         bossBarManager.stop(uuid);
     }

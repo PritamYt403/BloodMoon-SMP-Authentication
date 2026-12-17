@@ -1,3 +1,4 @@
+
 package com.bloodmoon.police;
 
 import org.bukkit.command.CommandExecutor;
@@ -84,7 +85,8 @@ public final class BloodMoonPolice extends JavaPlugin {
                 "changepassword",
                 new ChangePasswordManager(
                         this,
-                        authManager
+                        authManager,
+                        loginAttemptManager
                 )
         );
 

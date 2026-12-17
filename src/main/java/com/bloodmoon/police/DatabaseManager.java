@@ -1,4 +1,3 @@
-
 package com.bloodmoon.police;
 
 import org.bukkit.plugin.java.JavaPlugin;
@@ -7,21 +6,28 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.*;
+import java.time.Instant;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.UUID;
 
 public final class DatabaseManager implements AutoCloseable {
 
-    private static final int DATABASE_VERSION = 1;
+    private static final int DATABASE_VERSION = 2;
 
     private final JavaPlugin plugin;
     private final Path databasePath;
     private Connection connection;
 
-    public DatabaseManager(JavaPlugin plugin) throws SQLException, IOException {
+    public DatabaseManager(JavaPlugin plugin)
+            throws SQLException, IOException {
+
         this.plugin = plugin;
 
-        Path folder = plugin.getDataFolder().toPath().resolve("database");
+        Path folder = plugin.getDataFolder()
+                .toPath()
+                .resolve("database");
+
         Files.createDirectories(folder);
 
         databasePath = folder.resolve("auth.db");
@@ -31,6 +37,7 @@ public final class DatabaseManager implements AutoCloseable {
     }
 
     private synchronized void connect() throws SQLException {
+
         connection = DriverManager.getConnection(
                 "jdbc:sqlite:" + databasePath.toAbsolutePath()
         );
@@ -43,13 +50,16 @@ public final class DatabaseManager implements AutoCloseable {
         }
     }
 
-    private synchronized void initializeDatabase() throws SQLException {
+    private synchronized void initializeDatabase()
+            throws SQLException, IOException {
+
         checkDatabaseIntegrity();
 
         int currentVersion;
 
         try (Statement statement = connection.createStatement();
              ResultSet result = statement.executeQuery("PRAGMA user_version")) {
+
             currentVersion = result.next() ? result.getInt(1) : 0;
         }
 
@@ -59,12 +69,18 @@ public final class DatabaseManager implements AutoCloseable {
             );
         }
 
+        // Back up an existing database before applying schema migration.
+        if (currentVersion > 0 && currentVersion < DATABASE_VERSION) {
+            createPreMigrationBackup(currentVersion);
+        }
+
         boolean oldAutoCommit = connection.getAutoCommit();
 
         try {
             connection.setAutoCommit(false);
 
             try (Statement statement = connection.createStatement()) {
+
                 statement.execute("""
                     CREATE TABLE IF NOT EXISTS players (
                         uuid TEXT PRIMARY KEY NOT NULL,
@@ -75,10 +91,18 @@ public final class DatabaseManager implements AutoCloseable {
                     )
                     """);
 
-                statement.execute(
-                        "CREATE INDEX IF NOT EXISTS idx_players_username "
-                                + "ON players(username)"
-                );
+                statement.execute("""
+                    CREATE INDEX IF NOT EXISTS idx_players_username
+                    ON players(username)
+                    """);
+
+                statement.execute("""
+                    CREATE TABLE IF NOT EXISTS auth_lockouts (
+                        uuid TEXT PRIMARY KEY NOT NULL,
+                        expires_at INTEGER NOT NULL,
+                        created_at INTEGER NOT NULL
+                    )
+                    """);
 
                 statement.execute(
                         "PRAGMA user_version = " + DATABASE_VERSION
@@ -88,22 +112,75 @@ public final class DatabaseManager implements AutoCloseable {
             connection.commit();
 
         } catch (SQLException exception) {
+
             connection.rollback();
             throw exception;
 
         } finally {
+
             connection.setAutoCommit(oldAutoCommit);
         }
 
-        plugin.getLogger().info("Authentication database initialized.");
+        plugin.getLogger().info(
+                "Authentication database initialized. Schema version: "
+                        + DATABASE_VERSION
+        );
     }
 
-    private synchronized void checkDatabaseIntegrity() throws SQLException {
+    private synchronized void createPreMigrationBackup(int oldVersion)
+            throws SQLException, IOException {
+
+        Path backupFolder = plugin.getDataFolder()
+                .toPath()
+                .resolve("database")
+                .resolve("migrations");
+
+        Files.createDirectories(backupFolder);
+
+        String filename = "auth-before-v"
+                + oldVersion
+                + "-migration-"
+                + Instant.now().toEpochMilli()
+                + ".db";
+
+        Path backupPath = backupFolder.resolve(filename);
+
+        if (Files.exists(backupPath)) {
+            throw new IOException(
+                    "Migration backup already exists: " + backupPath
+            );
+        }
+
+        String safePath = backupPath.toAbsolutePath()
+                .toString()
+                .replace("'", "''");
+
+        try (Statement statement = connection.createStatement()) {
+            statement.execute(
+                    "VACUUM INTO '" + safePath + "'"
+            );
+        }
+
+        if (!Files.exists(backupPath) || Files.size(backupPath) <= 0) {
+            throw new IOException(
+                    "Pre-migration backup verification failed."
+            );
+        }
+
+        plugin.getLogger().info(
+                "Pre-migration database backup created: " + backupPath
+        );
+    }
+
+    private synchronized void checkDatabaseIntegrity()
+            throws SQLException {
+
         try (Statement statement = connection.createStatement();
              ResultSet result = statement.executeQuery("PRAGMA integrity_check")) {
 
             if (!result.next()
                     || !"ok".equalsIgnoreCase(result.getString(1))) {
+
                 throw new SQLException(
                         "Database integrity check failed."
                 );
@@ -111,10 +188,18 @@ public final class DatabaseManager implements AutoCloseable {
         }
     }
 
-    public synchronized boolean accountExists(UUID uuid) throws SQLException {
-        String sql = "SELECT 1 FROM players WHERE uuid = ? LIMIT 1";
+    public synchronized boolean accountExists(UUID uuid)
+            throws SQLException {
 
-        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+        String sql = """
+                SELECT 1 FROM players
+                WHERE uuid = ?
+                LIMIT 1
+                """;
+
+        try (PreparedStatement statement =
+                     connection.prepareStatement(sql)) {
+
             statement.setString(1, uuid.toString());
 
             try (ResultSet result = statement.executeQuery()) {
@@ -126,14 +211,23 @@ public final class DatabaseManager implements AutoCloseable {
     public synchronized Optional<String> getPasswordHash(UUID uuid)
             throws SQLException {
 
-        String sql = "SELECT password_hash FROM players WHERE uuid = ?";
+        String sql = """
+                SELECT password_hash
+                FROM players
+                WHERE uuid = ?
+                """;
 
-        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+        try (PreparedStatement statement =
+                     connection.prepareStatement(sql)) {
+
             statement.setString(1, uuid.toString());
 
             try (ResultSet result = statement.executeQuery()) {
+
                 if (result.next()) {
-                    return Optional.of(result.getString("password_hash"));
+                    return Optional.of(
+                            result.getString("password_hash")
+                    );
                 }
 
                 return Optional.empty();
@@ -150,12 +244,18 @@ public final class DatabaseManager implements AutoCloseable {
         long now = System.currentTimeMillis();
 
         String sql = """
-            INSERT INTO players (
-                uuid, username, password_hash, created_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?)
-            """;
+                INSERT INTO players (
+                    uuid,
+                    username,
+                    password_hash,
+                    created_at,
+                    updated_at
+                ) VALUES (?, ?, ?, ?, ?)
+                """;
 
-        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+        try (PreparedStatement statement =
+                     connection.prepareStatement(sql)) {
+
             statement.setString(1, uuid.toString());
             statement.setString(2, username);
             statement.setString(3, passwordHash);
@@ -177,14 +277,16 @@ public final class DatabaseManager implements AutoCloseable {
             connection.setAutoCommit(false);
 
             String sql = """
-                UPDATE players
-                SET password_hash = ?, updated_at = ?
-                WHERE uuid = ?
-                """;
+                    UPDATE players
+                    SET password_hash = ?, updated_at = ?
+                    WHERE uuid = ?
+                    """;
 
             int updated;
 
-            try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            try (PreparedStatement statement =
+                         connection.prepareStatement(sql)) {
+
                 statement.setString(1, newPasswordHash);
                 statement.setLong(2, System.currentTimeMillis());
                 statement.setString(3, uuid.toString());
@@ -196,10 +298,12 @@ public final class DatabaseManager implements AutoCloseable {
             return updated == 1;
 
         } catch (SQLException exception) {
+
             connection.rollback();
             throw exception;
 
         } finally {
+
             connection.setAutoCommit(oldAutoCommit);
         }
     }
@@ -210,12 +314,14 @@ public final class DatabaseManager implements AutoCloseable {
     ) throws SQLException {
 
         String sql = """
-            UPDATE players
-            SET username = ?, updated_at = ?
-            WHERE uuid = ?
-            """;
+                UPDATE players
+                SET username = ?, updated_at = ?
+                WHERE uuid = ?
+                """;
 
-        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+        try (PreparedStatement statement =
+                     connection.prepareStatement(sql)) {
+
             statement.setString(1, username);
             statement.setLong(2, System.currentTimeMillis());
             statement.setString(3, uuid.toString());
@@ -224,15 +330,93 @@ public final class DatabaseManager implements AutoCloseable {
         }
     }
 
+    // Save or replace a player's lockout expiry.
+    public synchronized void saveLockout(
+            UUID uuid,
+            long expiresAt
+    ) throws SQLException {
+
+        String sql = """
+                INSERT INTO auth_lockouts (
+                    uuid,
+                    expires_at,
+                    created_at
+                )
+                VALUES (?, ?, ?)
+                ON CONFLICT(uuid) DO UPDATE SET
+                    expires_at = excluded.expires_at,
+                    created_at = excluded.created_at
+                """;
+
+        try (PreparedStatement statement =
+                     connection.prepareStatement(sql)) {
+
+            statement.setString(1, uuid.toString());
+            statement.setLong(2, expiresAt);
+            statement.setLong(3, System.currentTimeMillis());
+
+            statement.executeUpdate();
+        }
+    }
+
+    // Retrieve a player's saved lockout expiry.
+    public synchronized OptionalLong getLockoutExpiry(UUID uuid)
+            throws SQLException {
+
+        String sql = """
+                SELECT expires_at
+                FROM auth_lockouts
+                WHERE uuid = ?
+                """;
+
+        try (PreparedStatement statement =
+                     connection.prepareStatement(sql)) {
+
+            statement.setString(1, uuid.toString());
+
+            try (ResultSet result = statement.executeQuery()) {
+
+                if (result.next()) {
+                    return OptionalLong.of(
+                            result.getLong("expires_at")
+                    );
+                }
+
+                return OptionalLong.empty();
+            }
+        }
+    }
+
+    // Delete a player's expired or cleared lockout.
+    public synchronized void deleteLockout(UUID uuid)
+            throws SQLException {
+
+        String sql = """
+                DELETE FROM auth_lockouts
+                WHERE uuid = ?
+                """;
+
+        try (PreparedStatement statement =
+                     connection.prepareStatement(sql)) {
+
+            statement.setString(1, uuid.toString());
+            statement.executeUpdate();
+        }
+    }
+
     public synchronized void createBackup(Path destination)
             throws SQLException {
 
         if (connection == null || connection.isClosed()) {
-            throw new SQLException("Database connection is closed.");
+            throw new SQLException(
+                    "Database connection is closed."
+            );
         }
 
         if (Files.exists(destination)) {
-            throw new SQLException("Backup destination already exists.");
+            throw new SQLException(
+                    "Backup destination already exists."
+            );
         }
 
         String safePath = destination.toAbsolutePath()
@@ -240,7 +424,9 @@ public final class DatabaseManager implements AutoCloseable {
                 .replace("'", "''");
 
         try (Statement statement = connection.createStatement()) {
-            statement.execute("VACUUM INTO '" + safePath + "'");
+            statement.execute(
+                    "VACUUM INTO '" + safePath + "'"
+            );
         }
     }
 
@@ -250,6 +436,7 @@ public final class DatabaseManager implements AutoCloseable {
 
     @Override
     public synchronized void close() throws SQLException {
+
         if (connection == null || connection.isClosed()) {
             return;
         }
@@ -260,6 +447,8 @@ public final class DatabaseManager implements AutoCloseable {
 
         connection.close();
 
-        plugin.getLogger().info("Authentication database closed safely.");
+        plugin.getLogger().info(
+                "Authentication database closed safely."
+        );
     }
 }

@@ -1,3 +1,4 @@
+
 package com.bloodmoon.police;
 
 import org.bukkit.ChatColor;
@@ -154,8 +155,6 @@ public final class LoginAttemptManager {
                             + exception.getMessage()
             );
 
-            // The stored expiry has passed, so the player is no
-            // longer locked out. The next check will retry cleanup.
             lockouts.remove(uuid, expiry);
 
             return LockoutStatus.NOT_LOCKED;
@@ -190,7 +189,6 @@ public final class LoginAttemptManager {
                     + (lockoutSeconds * 1000L);
 
             try {
-                // Persist the lockout before reporting it as active.
                 database.saveLockout(uuid, expiry);
 
                 lockouts.put(uuid, expiry);
@@ -203,7 +201,6 @@ public final class LoginAttemptManager {
 
             } catch (SQLException exception) {
 
-                // Fail closed if lockout persistence fails.
                 lockouts.put(uuid, Long.MAX_VALUE);
 
                 plugin.getLogger().severe(
@@ -235,8 +232,10 @@ public final class LoginAttemptManager {
 
             } catch (SQLException exception) {
 
-                // Keep the system fail-closed if cleanup fails.
-                lockouts.put(uuid, Long.MAX_VALUE);
+                // A successful login already passed the lockout check.
+                // Do not create a permanent in-memory lockout when
+                // cleanup of an old lockout fails.
+                lockouts.remove(uuid);
 
                 plugin.getLogger().severe(
                         "Could not clear authentication lockout for "
@@ -298,7 +297,6 @@ public final class LoginAttemptManager {
     }
 
     public void clearAll() {
-        // Keep persisted lockouts in SQLite during shutdown.
         attempts.clear();
         lockouts.clear();
         inProgress.clear();

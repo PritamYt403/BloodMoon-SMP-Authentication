@@ -1,79 +1,107 @@
 
 package com.bloodmoon.police;
 
+import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
-import org.bukkit.scheduler.BukkitRunnable;
 
 import java.sql.SQLException;
+import java.util.UUID;
 
 public final class LoginListener implements Listener {
 
     private final BloodMoonPolice plugin;
     private final AuthManager authManager;
     private final BossBarManager bossBarManager;
+    private final LoginAttemptManager loginAttemptManager;
 
     public LoginListener(
             BloodMoonPolice plugin,
             AuthManager authManager,
-            BossBarManager bossBarManager
+            BossBarManager bossBarManager,
+            LoginAttemptManager loginAttemptManager
     ) {
         this.plugin = plugin;
         this.authManager = authManager;
         this.bossBarManager = bossBarManager;
+        this.loginAttemptManager = loginAttemptManager;
     }
 
     @EventHandler
     public void onJoin(PlayerJoinEvent event) {
         Player player = event.getPlayer();
+        UUID uuid = player.getUniqueId();
 
-        new BukkitRunnable() {
-            @Override
-            public void run() {
-                if (!player.isOnline()) {
-                    cancel();
-                    return;
-                }
+        Bukkit.getScheduler().runTaskAsynchronously(
+                plugin,
+                () -> {
+                    boolean registered;
 
-                try {
-                    boolean registered = plugin
-                            .getDatabaseManager()
-                            .accountExists(player.getUniqueId());
+                    try {
+                        registered = plugin.getDatabaseManager()
+                                .accountExists(uuid);
 
-                    if (registered) {
-                        player.sendMessage(ChatColor.RED
-                                + "Please login using /login <password>");
-                        TitleManager.showLogin(player);
-                    } else {
-                        player.sendMessage(ChatColor.GREEN
-                                + "Please register using /register <password> <confirm>");
-                        TitleManager.showRegister(player);
+                    } catch (SQLException exception) {
+                        plugin.getLogger().severe(
+                                "Could not check authentication account for "
+                                        + uuid
+                        );
+                        exception.printStackTrace();
+
+                        Bukkit.getScheduler().runTask(plugin, () -> {
+                            if (player.isOnline()) {
+                                player.kickPlayer(
+                                        ChatColor.RED
+                                                + "Authentication database unavailable."
+                                );
+                            }
+                        });
+                        return;
                     }
 
-                    bossBarManager.start(player, registered);
+                    Bukkit.getScheduler().runTask(plugin, () -> {
+                        if (!player.isOnline()) {
+                            return;
+                        }
 
-                } catch (SQLException exception) {
-                    plugin.getLogger().severe(
-                            "Could not check account for " + player.getUniqueId()
-                    );
+                        if (authManager.isAuthenticated(uuid)) {
+                            return;
+                        }
 
-                    player.kickPlayer(
-                            ChatColor.RED + "Authentication database unavailable."
-                    );
+                        if (registered) {
+                            player.sendMessage(
+                                    ChatColor.RED
+                                            + "Please login using /login <password>"
+                            );
+
+                            TitleManager.showLogin(player);
+
+                        } else {
+                            player.sendMessage(
+                                    ChatColor.GREEN
+                                            + "Please register using /register <password> <confirm>"
+                            );
+
+                            TitleManager.showRegister(player);
+                        }
+
+                        bossBarManager.start(player, registered);
+                    });
                 }
-            }
-        }.runTask(plugin);
+        );
     }
 
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
         Player player = event.getPlayer();
+        UUID uuid = player.getUniqueId();
 
-        authManager.logout(player.getUniqueId());
+        authManager.logout(uuid);
+        loginAttemptManager.reset(uuid);
         bossBarManager.stop(player);
     }
 }

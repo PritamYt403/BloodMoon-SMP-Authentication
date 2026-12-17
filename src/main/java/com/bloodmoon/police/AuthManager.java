@@ -1,8 +1,10 @@
-
 package com.bloodmoon.police;
+
+import org.bukkit.plugin.java.JavaPlugin;
 
 import java.sql.SQLException;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 
 public final class AuthManager {
 
@@ -18,116 +20,152 @@ public final class AuthManager {
         DATABASE_ERROR
     }
 
+    private final JavaPlugin plugin;
     private final DatabaseManager database;
     private final SessionManager sessions;
 
     public AuthManager(
+            JavaPlugin plugin,
             DatabaseManager database,
             SessionManager sessions
     ) {
+        this.plugin = plugin;
         this.database = database;
         this.sessions = sessions;
     }
 
-    public Result register(UUID uuid, String username, String password) {
+    public CompletableFuture<Result> registerAsync(
+            UUID uuid,
+            String username,
+            String password
+    ) {
+        return CompletableFuture.supplyAsync(() -> {
 
-        if (sessions.isAuthenticated(uuid)) {
-            return Result.ALREADY_AUTHENTICATED;
-        }
-
-        if (!PasswordManager.isValidPassword(password)) {
-            return Result.INVALID_PASSWORD;
-        }
-
-        try {
-            if (database.accountExists(uuid)) {
-                return Result.ALREADY_REGISTERED;
+            if (sessions.isAuthenticated(uuid)) {
+                return Result.ALREADY_AUTHENTICATED;
             }
 
-            String hash = PasswordManager.hashPassword(password);
+            if (!PasswordManager.isValidPassword(password)) {
+                return Result.INVALID_PASSWORD;
+            }
 
-            database.createAccount(uuid, username, hash);
+            try {
+                if (database.accountExists(uuid)) {
+                    return Result.ALREADY_REGISTERED;
+                }
 
-            sessions.authenticate(uuid);
+                String hash = PasswordManager.hashPassword(password);
 
-            return Result.SUCCESS;
+                database.createAccount(uuid, username, hash);
 
-        } catch (SQLException exception) {
-            exception.printStackTrace();
-            return Result.DATABASE_ERROR;
-        }
+                return Result.SUCCESS;
+
+            } catch (SQLException exception) {
+                plugin.getLogger().severe(
+                        "Registration database error for "
+                                + uuid + ": " + exception.getMessage()
+                );
+
+                return Result.DATABASE_ERROR;
+            }
+
+        });
     }
 
-    public Result login(UUID uuid, String password) {
+    public CompletableFuture<Result> loginAsync(
+            UUID uuid,
+            String password
+    ) {
+        return CompletableFuture.supplyAsync(() -> {
 
-        if (sessions.isAuthenticated(uuid)) {
-            return Result.ALREADY_AUTHENTICATED;
-        }
-
-        try {
-            var storedHash = database.getPasswordHash(uuid);
-
-            if (storedHash.isEmpty()) {
-                return Result.NOT_REGISTERED;
+            if (sessions.isAuthenticated(uuid)) {
+                return Result.ALREADY_AUTHENTICATED;
             }
 
-            if (!PasswordManager.verifyPassword(
-                    password, storedHash.get())) {
-                return Result.WRONG_PASSWORD;
+            try {
+                var storedHash = database.getPasswordHash(uuid);
+
+                if (storedHash.isEmpty()) {
+                    return Result.NOT_REGISTERED;
+                }
+
+                if (!PasswordManager.verifyPassword(
+                        password,
+                        storedHash.get()
+                )) {
+                    return Result.WRONG_PASSWORD;
+                }
+
+                return Result.SUCCESS;
+
+            } catch (SQLException exception) {
+                plugin.getLogger().severe(
+                        "Login database error for "
+                                + uuid + ": " + exception.getMessage()
+                );
+
+                return Result.DATABASE_ERROR;
             }
 
-            sessions.authenticate(uuid);
-
-            return Result.SUCCESS;
-
-        } catch (SQLException exception) {
-            exception.printStackTrace();
-            return Result.DATABASE_ERROR;
-        }
+        });
     }
 
-    public Result changePassword(
+    public CompletableFuture<Result> changePasswordAsync(
             UUID uuid,
             String oldPassword,
             String newPassword
     ) {
+        return CompletableFuture.supplyAsync(() -> {
 
-        if (!sessions.isAuthenticated(uuid)) {
-            return Result.NOT_AUTHENTICATED;
-        }
-
-        if (!PasswordManager.isValidPassword(newPassword)) {
-            return Result.INVALID_PASSWORD;
-        }
-
-        if (oldPassword.equals(newPassword)) {
-            return Result.SAME_PASSWORD;
-        }
-
-        try {
-            var storedHash = database.getPasswordHash(uuid);
-
-            if (storedHash.isEmpty()) {
-                return Result.NOT_REGISTERED;
+            if (!sessions.isAuthenticated(uuid)) {
+                return Result.NOT_AUTHENTICATED;
             }
 
-            if (!PasswordManager.verifyPassword(
-                    oldPassword, storedHash.get())) {
-                return Result.WRONG_PASSWORD;
+            if (!PasswordManager.isValidPassword(newPassword)) {
+                return Result.INVALID_PASSWORD;
             }
 
-            String newHash = PasswordManager.hashPassword(newPassword);
-
-            if (database.updatePassword(uuid, newHash)) {
-                return Result.SUCCESS;
+            if (oldPassword.equals(newPassword)) {
+                return Result.SAME_PASSWORD;
             }
 
-            return Result.DATABASE_ERROR;
+            try {
+                var storedHash = database.getPasswordHash(uuid);
 
-        } catch (SQLException exception) {
-            exception.printStackTrace();
-            return Result.DATABASE_ERROR;
-        }
+                if (storedHash.isEmpty()) {
+                    return Result.NOT_REGISTERED;
+                }
+
+                if (!PasswordManager.verifyPassword(
+                        oldPassword,
+                        storedHash.get()
+                )) {
+                    return Result.WRONG_PASSWORD;
+                }
+
+                String newHash =
+                        PasswordManager.hashPassword(newPassword);
+
+                if (database.updatePassword(uuid, newHash)) {
+                    return Result.SUCCESS;
+                }
+
+                return Result.DATABASE_ERROR;
+
+            } catch (SQLException exception) {
+                plugin.getLogger().severe(
+                        "Password change database error for "
+                                + uuid + ": " + exception.getMessage()
+                );
+
+                return Result.DATABASE_ERROR;
+            }
+
+        });
+    }
+
+    public void authenticate(UUID uuid) {
+        sessions.authenticate(uuid);
     }
 
     public boolean isAuthenticated(UUID uuid) {

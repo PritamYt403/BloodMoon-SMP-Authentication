@@ -44,12 +44,44 @@ public final class LoginAttemptManager {
     private final Set<UUID> inProgress =
             ConcurrentHashMap.newKeySet();
 
+    private final Map<UUID, Long> connectionGenerations =
+            new ConcurrentHashMap<>();
+
     public LoginAttemptManager(
             BloodMoonPolice plugin,
             DatabaseManager database
     ) {
         this.plugin = plugin;
         this.database = database;
+    }
+
+    public long startConnection(UUID uuid) {
+        return connectionGenerations.merge(
+                uuid,
+                1L,
+                Long::sum
+        );
+    }
+
+    public void invalidateConnection(UUID uuid) {
+        connectionGenerations.merge(
+                uuid,
+                1L,
+                Long::sum
+        );
+    }
+
+    public long getConnectionGeneration(UUID uuid) {
+        return connectionGenerations.getOrDefault(uuid, 0L);
+    }
+
+    public boolean isCurrentConnection(
+            UUID uuid,
+            long generation
+    ) {
+        Long current = connectionGenerations.get(uuid);
+
+        return current != null && current == generation;
     }
 
     public int getMaximumAttempts() {
@@ -101,7 +133,6 @@ public final class LoginAttemptManager {
                 long expiry = savedExpiry.getAsLong();
 
                 if (System.currentTimeMillis() >= expiry) {
-
                     database.deleteLockout(uuid);
                     attempts.remove(uuid);
 
@@ -190,7 +221,6 @@ public final class LoginAttemptManager {
 
             try {
                 database.saveLockout(uuid, expiry);
-
                 lockouts.put(uuid, expiry);
 
                 return new FailureResult(
@@ -232,9 +262,6 @@ public final class LoginAttemptManager {
 
             } catch (SQLException exception) {
 
-                // A successful login already passed the lockout check.
-                // Do not create a permanent in-memory lockout when
-                // cleanup of an old lockout fails.
                 lockouts.remove(uuid);
 
                 plugin.getLogger().severe(
@@ -300,5 +327,6 @@ public final class LoginAttemptManager {
         attempts.clear();
         lockouts.clear();
         inProgress.clear();
+        connectionGenerations.clear();
     }
 }

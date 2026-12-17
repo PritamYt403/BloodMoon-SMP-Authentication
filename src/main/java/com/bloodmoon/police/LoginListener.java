@@ -5,6 +5,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
@@ -31,7 +32,7 @@ public final class LoginListener implements Listener {
         this.loginAttemptManager = loginAttemptManager;
     }
 
-    @EventHandler
+    @EventHandler(priority = EventPriority.MONITOR)
     public void onJoin(PlayerJoinEvent event) {
         Player player = event.getPlayer();
         UUID uuid = player.getUniqueId();
@@ -50,6 +51,7 @@ public final class LoginListener implements Listener {
                                 "Could not check authentication account for "
                                         + uuid
                         );
+
                         exception.printStackTrace();
 
                         Bukkit.getScheduler().runTask(plugin, () -> {
@@ -60,6 +62,7 @@ public final class LoginListener implements Listener {
                                 );
                             }
                         });
+
                         return;
                     }
 
@@ -74,16 +77,50 @@ public final class LoginListener implements Listener {
 
                         if (registered) {
                             player.sendMessage(
-                                    ChatColor.RED
-                                            + "Please login using /login <password>"
+                                    ChatColor.GOLD + "§lBLOODMOON SMP"
+                            );
+
+                            player.sendMessage(
+                                    ChatColor.YELLOW
+                                            + "➜ You have "
+                                            + ChatColor.WHITE
+                                            + "60 seconds "
+                                            + ChatColor.YELLOW
+                                            + "to login."
+                            );
+
+                            player.sendMessage(
+                                    ChatColor.GRAY
+                                            + "➜ Use "
+                                            + ChatColor.YELLOW
+                                            + "/login <password>"
+                                            + ChatColor.GRAY
+                                            + " to continue."
                             );
 
                             TitleManager.showLogin(player);
 
                         } else {
                             player.sendMessage(
+                                    ChatColor.GOLD + "§lBLOODMOON SMP"
+                            );
+
+                            player.sendMessage(
                                     ChatColor.GREEN
-                                            + "Please register using /register <password> <confirm>"
+                                            + "➜ You have "
+                                            + ChatColor.WHITE
+                                            + "60 seconds "
+                                            + ChatColor.GREEN
+                                            + "to register."
+                            );
+
+                            player.sendMessage(
+                                    ChatColor.GRAY
+                                            + "➜ Use "
+                                            + ChatColor.YELLOW
+                                            + "/register <password> <confirm>"
+                                            + ChatColor.GRAY
+                                            + " to continue."
                             );
 
                             TitleManager.showRegister(player);
@@ -95,13 +132,13 @@ public final class LoginListener implements Listener {
         );
     }
 
-    @EventHandler
+    @EventHandler(priority = EventPriority.MONITOR)
     public void onQuit(PlayerQuitEvent event) {
         Player player = event.getPlayer();
         UUID uuid = player.getUniqueId();
 
         authManager.logout(uuid);
         loginAttemptManager.reset(uuid);
-        bossBarManager.stop(player);
+        bossBarManager.stop(uuid);
     }
 }

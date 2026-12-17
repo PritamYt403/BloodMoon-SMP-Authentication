@@ -1,4 +1,3 @@
-
 package com.bloodmoon.police;
 
 import org.bukkit.entity.Player;
@@ -20,14 +19,25 @@ public final class MovementListener implements Listener {
     }
 
     private boolean isLocked(Player player) {
-        return !authManager.isAuthenticated(player.getUniqueId());
+        return !authManager.isAuthenticated(
+                player.getUniqueId()
+        );
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onMove(PlayerMoveEvent event) {
+
         Player player = event.getPlayer();
 
         if (!isLocked(player) || event.getTo() == null) {
+            return;
+        }
+
+        // Block teleportation or movement to another world.
+        if (!event.getFrom().getWorld().getUID().equals(
+                event.getTo().getWorld().getUID()
+        )) {
+            event.setCancelled(true);
             return;
         }
 

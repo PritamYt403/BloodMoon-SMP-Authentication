@@ -5,10 +5,31 @@ import org.bukkit.entity.Player;
 
 import java.sql.SQLException;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 
 public final class LoginAttemptManager {
+
+    public enum LockoutStatus {
+        NOT_LOCKED,
+        LOCKED,
+        UNAVAILABLE
+    }
+
+    public enum FailureStatus {
+        ATTEMPT_RECORDED,
+        LOCKED,
+        UNAVAILABLE
+    }
+
+    public record FailureResult(
+            FailureStatus status,
+            int attemptsRemaining,
+            int lockoutSeconds
+    ) {
+    }
 
     private final BloodMoonPolice plugin;
     private final DatabaseManager database;
@@ -18,6 +39,9 @@ public final class LoginAttemptManager {
 
     private final Map<UUID, Long> lockouts =
             new ConcurrentHashMap<>();
+
+    private final Set<UUID> inProgress =
+            ConcurrentHashMap.newKeySet();
 
     public LoginAttemptManager(
             BloodMoonPolice plugin,
@@ -47,42 +71,139 @@ public final class LoginAttemptManager {
         );
     }
 
-    public void recordFailure(Player player) {
+    public boolean beginAttempt(UUID uuid) {
+        return inProgress.add(uuid);
+    }
 
-        if (player == null || !player.isOnline()) {
-            return;
-        }
+    public void endAttempt(UUID uuid) {
+        inProgress.remove(uuid);
+    }
 
-        UUID uuid = player.getUniqueId();
+    public CompletableFuture<LockoutStatus> checkLockoutAsync(
+            UUID uuid
+    ) {
+        return CompletableFuture.supplyAsync(() -> {
 
-        if (isLockedOut(uuid)) {
-            notifyLockedOut(player);
-            return;
-        }
+            Long cachedExpiry = lockouts.get(uuid);
 
-        int maximum = getMaximumAttempts();
-
-        int current = attempts.compute(
-                uuid,
-                (key, previous) -> Math.min(
-                        maximum,
-                        (previous == null ? 0 : previous) + 1
-                )
-        );
-
-        if (current >= maximum) {
-
-            long expiry = System.currentTimeMillis()
-                    + (getLockoutSeconds() * 1000L);
+            if (cachedExpiry != null) {
+                return checkCachedExpiry(uuid, cachedExpiry);
+            }
 
             try {
-                // Persist expiry before kicking the player.
-                database.saveLockout(uuid, expiry);
+                var savedExpiry = database.getLockoutExpiry(uuid);
+
+                if (savedExpiry.isEmpty()) {
+                    return LockoutStatus.NOT_LOCKED;
+                }
+
+                long expiry = savedExpiry.getAsLong();
+
+                if (System.currentTimeMillis() >= expiry) {
+
+                    database.deleteLockout(uuid);
+                    attempts.remove(uuid);
+
+                    return LockoutStatus.NOT_LOCKED;
+                }
+
                 lockouts.put(uuid, expiry);
+
+                return LockoutStatus.LOCKED;
 
             } catch (SQLException exception) {
 
-                // Fail closed if persistence fails.
+                lockouts.put(uuid, Long.MAX_VALUE);
+
+                plugin.getLogger().severe(
+                        "Could not read authentication lockout for "
+                                + uuid + ": "
+                                + exception.getMessage()
+                );
+
+                return LockoutStatus.UNAVAILABLE;
+            }
+        });
+    }
+
+    private LockoutStatus checkCachedExpiry(
+            UUID uuid,
+            long expiry
+    ) {
+        if (expiry == Long.MAX_VALUE) {
+            return LockoutStatus.UNAVAILABLE;
+        }
+
+        if (System.currentTimeMillis() < expiry) {
+            return LockoutStatus.LOCKED;
+        }
+
+        try {
+            database.deleteLockout(uuid);
+
+            lockouts.remove(uuid, expiry);
+            attempts.remove(uuid);
+
+            return LockoutStatus.NOT_LOCKED;
+
+        } catch (SQLException exception) {
+
+            plugin.getLogger().warning(
+                    "Could not delete expired lockout for "
+                            + uuid + ": "
+                            + exception.getMessage()
+            );
+
+            // The stored expiry has passed, so the player is no
+            // longer locked out. The next check will retry cleanup.
+            lockouts.remove(uuid, expiry);
+
+            return LockoutStatus.NOT_LOCKED;
+        }
+    }
+
+    public CompletableFuture<FailureResult> recordFailureAsync(
+            UUID uuid
+    ) {
+        final int maximum = getMaximumAttempts();
+        final int lockoutSeconds = getLockoutSeconds();
+
+        return CompletableFuture.supplyAsync(() -> {
+
+            int current = attempts.compute(
+                    uuid,
+                    (key, previous) -> Math.min(
+                            maximum,
+                            (previous == null ? 0 : previous) + 1
+                    )
+            );
+
+            if (current < maximum) {
+                return new FailureResult(
+                        FailureStatus.ATTEMPT_RECORDED,
+                        maximum - current,
+                        lockoutSeconds
+                );
+            }
+
+            long expiry = System.currentTimeMillis()
+                    + (lockoutSeconds * 1000L);
+
+            try {
+                // Persist the lockout before reporting it as active.
+                database.saveLockout(uuid, expiry);
+
+                lockouts.put(uuid, expiry);
+
+                return new FailureResult(
+                        FailureStatus.LOCKED,
+                        0,
+                        lockoutSeconds
+                );
+
+            } catch (SQLException exception) {
+
+                // Fail closed if lockout persistence fails.
                 lockouts.put(uuid, Long.MAX_VALUE);
 
                 plugin.getLogger().severe(
@@ -91,99 +212,41 @@ public final class LoginAttemptManager {
                                 + exception.getMessage()
                 );
 
-                player.kickPlayer(
-                        ChatColor.RED
-                                + "Authentication temporarily unavailable.\n"
-                                + ChatColor.YELLOW
-                                + "Please contact an administrator."
+                return new FailureResult(
+                        FailureStatus.UNAVAILABLE,
+                        0,
+                        lockoutSeconds
                 );
-
-                return;
             }
-
-            player.kickPlayer(
-                    ChatColor.RED
-                            + "Too many incorrect attempts!\n"
-                            + ChatColor.YELLOW
-                            + "Login and registration are locked for "
-                            + getLockoutSeconds()
-                            + " seconds."
-            );
-
-            return;
-        }
-
-        player.sendMessage(
-                ChatColor.RED + "Incorrect password! "
-                        + ChatColor.YELLOW
-                        + (maximum - current)
-                        + ChatColor.GRAY
-                        + " attempts remaining."
-        );
+        });
     }
 
-    public boolean isLockedOut(UUID uuid) {
+    public CompletableFuture<Boolean> resetAsync(UUID uuid) {
 
-        Long cachedExpiry = lockouts.get(uuid);
-
-        if (cachedExpiry != null) {
-            return checkExpiry(uuid, cachedExpiry);
-        }
-
-        try {
-            var savedExpiry = database.getLockoutExpiry(uuid);
-
-            if (savedExpiry.isEmpty()) {
-                return false;
-            }
-
-            long expiry = savedExpiry.getAsLong();
-            lockouts.put(uuid, expiry);
-
-            return checkExpiry(uuid, expiry);
-
-        } catch (SQLException exception) {
-
-            // Fail closed if database lookup fails.
-            lockouts.put(uuid, Long.MAX_VALUE);
-
-            plugin.getLogger().severe(
-                    "Could not read authentication lockout for "
-                            + uuid + ": "
-                            + exception.getMessage()
-            );
-
-            return true;
-        }
-    }
-
-    private boolean checkExpiry(UUID uuid, long expiry) {
-
-        if (expiry == Long.MAX_VALUE) {
-            return true;
-        }
-
-        if (System.currentTimeMillis() < expiry) {
-            return true;
-        }
-
-        lockouts.remove(uuid, expiry);
         attempts.remove(uuid);
 
-        try {
-            database.deleteLockout(uuid);
+        return CompletableFuture.supplyAsync(() -> {
 
-        } catch (SQLException exception) {
+            try {
+                database.deleteLockout(uuid);
+                lockouts.remove(uuid);
 
-            // Expired lockout is no longer active, but report cleanup failure.
-            plugin.getLogger().warning(
-                    "Could not delete expired lockout for "
-                            + uuid + ": "
-                            + exception.getMessage()
-            );
-        }
+                return true;
 
-        return false;
+            } catch (SQLException exception) {
+
+                // Keep the system fail-closed if cleanup fails.
+                lockouts.put(uuid, Long.MAX_VALUE);
+
+                plugin.getLogger().severe(
+                        "Could not clear authentication lockout for "
+                                + uuid + ": "
+                                + exception.getMessage()
+                );
+
+                return false;
+            }
+        });
     }
 
     public void notifyLockedOut(Player player) {
@@ -193,10 +256,6 @@ public final class LoginAttemptManager {
         }
 
         UUID uuid = player.getUniqueId();
-
-        if (!isLockedOut(uuid)) {
-            return;
-        }
 
         long expiry = lockouts.getOrDefault(
                 uuid,
@@ -208,10 +267,12 @@ public final class LoginAttemptManager {
                     ChatColor.RED
                             + "Authentication is temporarily unavailable."
             );
+
             player.sendMessage(
                     ChatColor.YELLOW
                             + "Please contact an administrator."
             );
+
             return;
         }
 
@@ -236,30 +297,10 @@ public final class LoginAttemptManager {
         );
     }
 
-    public void reset(UUID uuid) {
-
-        attempts.remove(uuid);
-        lockouts.remove(uuid);
-
-        try {
-            database.deleteLockout(uuid);
-
-        } catch (SQLException exception) {
-
-            // Restore fail-closed state if the database cannot clear it.
-            lockouts.put(uuid, Long.MAX_VALUE);
-
-            plugin.getLogger().severe(
-                    "Could not clear authentication lockout for "
-                            + uuid + ": "
-                            + exception.getMessage()
-            );
-        }
-    }
-
     public void clearAll() {
-        // Do not delete database lockouts on shutdown.
+        // Keep persisted lockouts in SQLite during shutdown.
         attempts.clear();
         lockouts.clear();
+        inProgress.clear();
     }
 }

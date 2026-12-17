@@ -161,8 +161,8 @@ public final class LoginListener implements Listener {
         Player player = event.getPlayer();
         UUID uuid = player.getUniqueId();
 
+        // Keep failed login attempts when the player disconnects.
         authManager.logout(uuid);
-        loginAttemptManager.reset(uuid);
         bossBarManager.stop(uuid);
     }
 }

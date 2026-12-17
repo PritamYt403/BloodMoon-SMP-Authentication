@@ -60,19 +60,13 @@ public final class RegisterManager implements CommandExecutor {
                 bossBarManager.stop(player);
 
                 player.sendMessage("§8§m--------------------------------");
-                player.sendMessage("§d§l BLOODMOON SMP");
+                player.sendMessage("§6§l BLOODMOON SMP");
                 player.sendMessage("§a✔ Registration Successful!");
                 player.sendMessage("§7Your account has been created.");
                 player.sendMessage("§7Enjoy playing on BloodMoon SMP!");
                 player.sendMessage("§8§m--------------------------------");
 
-                player.sendTitle(
-                        "§a§lREGISTER SUCCESS",
-                        "§7Welcome to BloodMoon SMP",
-                        10,
-                        50,
-                        10
-                );
+                TitleManager.showSuccess(player);
 
                 player.playSound(
                         player.getLocation(),

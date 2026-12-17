@@ -38,6 +38,7 @@ public final class BloodMoonPolice extends JavaPlugin {
         sessions = new SessionManager();
 
         authManager = new AuthManager(
+                this,
                 database,
                 sessions
         );
@@ -81,7 +82,10 @@ public final class BloodMoonPolice extends JavaPlugin {
 
         registerCommand(
                 "changepassword",
-                new ChangePasswordManager(authManager)
+                new ChangePasswordManager(
+                        this,
+                        authManager
+                )
         );
 
         registerCommand(

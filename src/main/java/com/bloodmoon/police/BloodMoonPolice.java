@@ -23,6 +23,7 @@ public final class BloodMoonPolice extends JavaPlugin {
 
         try {
             database = new DatabaseManager(this);
+
         } catch (Exception exception) {
             getLogger().severe(
                     "Could not safely open authentication database."
@@ -57,6 +58,7 @@ public final class BloodMoonPolice extends JavaPlugin {
         registerCommand(
                 "login",
                 new LoginManager(
+                        this,
                         authManager,
                         bossBarManager,
                         loginAttemptManager
@@ -66,6 +68,7 @@ public final class BloodMoonPolice extends JavaPlugin {
         registerCommand(
                 "register",
                 new RegisterManager(
+                        this,
                         authManager,
                         bossBarManager
                 )

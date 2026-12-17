@@ -1,3 +1,4 @@
+
 package com.bloodmoon.police;
 
 import org.bukkit.Bukkit;
@@ -50,6 +51,9 @@ public final class LoginManager implements CommandExecutor {
 
         UUID uuid = player.getUniqueId();
 
+        long generation =
+                loginAttemptManager.getConnectionGeneration(uuid);
+
         if (!loginAttemptManager.beginAttempt(uuid)) {
             player.sendMessage(
                     ChatColor.YELLOW
@@ -69,7 +73,7 @@ public final class LoginManager implements CommandExecutor {
 
                     runOnMainThread(() -> {
 
-                        if (!player.isOnline()) {
+                        if (!isCurrentConnection(player, generation)) {
                             loginAttemptManager.endAttempt(uuid);
                             return;
                         }
@@ -90,14 +94,8 @@ public final class LoginManager implements CommandExecutor {
                         }
 
                         if (lockoutStatus
-                                == LoginAttemptManager.LockoutStatus.LOCKED) {
-
-                            loginAttemptManager.notifyLockedOut(player);
-                            loginAttemptManager.endAttempt(uuid);
-                            return;
-                        }
-
-                        if (lockoutStatus
+                                == LoginAttemptManager.LockoutStatus.LOCKED
+                                || lockoutStatus
                                 == LoginAttemptManager.LockoutStatus.UNAVAILABLE) {
 
                             loginAttemptManager.notifyLockedOut(player);
@@ -110,7 +108,7 @@ public final class LoginManager implements CommandExecutor {
 
                                     runOnMainThread(() -> {
 
-                                        if (!player.isOnline()) {
+                                        if (!isCurrentConnection(player, generation)) {
                                             loginAttemptManager.endAttempt(uuid);
                                             return;
                                         }
@@ -133,6 +131,7 @@ public final class LoginManager implements CommandExecutor {
                                         handleLoginResult(
                                                 player,
                                                 uuid,
+                                                generation,
                                                 result
                                         );
                                     });
@@ -146,8 +145,14 @@ public final class LoginManager implements CommandExecutor {
     private void handleLoginResult(
             Player player,
             UUID uuid,
+            long generation,
             AuthManager.Result result
     ) {
+        if (!isCurrentConnection(player, generation)) {
+            loginAttemptManager.endAttempt(uuid);
+            return;
+        }
+
         switch (result) {
 
             case SUCCESS -> {
@@ -204,7 +209,7 @@ public final class LoginManager implements CommandExecutor {
 
                             runOnMainThread(() -> {
 
-                                if (!player.isOnline()) {
+                                if (!isCurrentConnection(player, generation)) {
                                     loginAttemptManager.endAttempt(uuid);
                                     return;
                                 }
@@ -275,6 +280,18 @@ public final class LoginManager implements CommandExecutor {
         }
 
         loginAttemptManager.endAttempt(uuid);
+    }
+
+    private boolean isCurrentConnection(
+            Player player,
+            long generation
+    ) {
+        return plugin.isEnabled()
+                && player.isOnline()
+                && loginAttemptManager.isCurrentConnection(
+                        player.getUniqueId(),
+                        generation
+                );
     }
 
     private void runOnMainThread(Runnable task) {

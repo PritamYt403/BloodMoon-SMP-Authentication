@@ -4,8 +4,14 @@ package com.bloodmoon.police;
 import org.bukkit.Bukkit;
 import org.bukkit.scheduler.BukkitTask;
 
-import java.nio.file.*;
-import java.sql.*;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
@@ -159,11 +165,17 @@ public final class BackupManager {
 
         try (Stream<Path> stream = Files.list(folder)) {
             backups = stream
-                    .filter(path -> path.getFileName().toString()
-                            .matches("auth-\\d{4}-\\d{2}-\\d{2}_\\d{2}-\\d{2}-\\d{2}\\.db"))
-                    .sorted(Comparator.comparing(
-                            path -> path.getFileName().toString()
-                    ).reversed())
+                    .filter(path -> path.getFileName()
+                            .toString()
+                            .matches(
+                                    "auth-\\d{4}-\\d{2}-\\d{2}_"
+                                            + "\\d{2}-\\d{2}-\\d{2}\\.db"
+                            ))
+                    .sorted(
+                            Comparator.<Path, String>comparing(
+                                    path -> path.getFileName().toString()
+                            ).reversed()
+                    )
                     .toList();
         }
 

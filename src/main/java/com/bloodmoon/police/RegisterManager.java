@@ -10,13 +10,16 @@ import org.bukkit.entity.Player;
 
 public final class RegisterManager implements CommandExecutor {
 
+    private final BloodMoonPolice plugin;
     private final AuthManager authManager;
     private final BossBarManager bossBarManager;
 
     public RegisterManager(
+            BloodMoonPolice plugin,
             AuthManager authManager,
             BossBarManager bossBarManager
     ) {
+        this.plugin = plugin;
         this.authManager = authManager;
         this.bossBarManager = bossBarManager;
     }
@@ -68,12 +71,7 @@ public final class RegisterManager implements CommandExecutor {
 
                 TitleManager.showSuccess(player);
 
-                player.playSound(
-                        player.getLocation(),
-                        Sound.UI_TOAST_CHALLENGE_COMPLETE,
-                        1.0f,
-                        1.0f
-                );
+                playSuccessSound(player);
             }
 
             case INVALID_PASSWORD ->
@@ -107,5 +105,22 @@ public final class RegisterManager implements CommandExecutor {
         }
 
         return true;
+    }
+
+    private void playSuccessSound(Player player) {
+        if (!plugin.getConfig().getBoolean("sound.enabled", true)) {
+            return;
+        }
+
+        if (!player.isOnline()) {
+            return;
+        }
+
+        player.playSound(
+                player.getLocation(),
+                Sound.UI_TOAST_CHALLENGE_COMPLETE,
+                1.0f,
+                1.0f
+        );
     }
 }

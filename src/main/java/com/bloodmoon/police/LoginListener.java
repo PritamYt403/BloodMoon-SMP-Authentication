@@ -34,12 +34,14 @@ public final class LoginListener implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onJoin(PlayerJoinEvent event) {
+
         Player player = event.getPlayer();
         UUID uuid = player.getUniqueId();
 
         Bukkit.getScheduler().runTaskAsynchronously(
                 plugin,
                 () -> {
+
                     boolean registered;
 
                     try {
@@ -47,6 +49,7 @@ public final class LoginListener implements Listener {
                                 .accountExists(uuid);
 
                     } catch (SQLException exception) {
+
                         plugin.getLogger().severe(
                                 "Could not check authentication account for "
                                         + uuid
@@ -55,6 +58,7 @@ public final class LoginListener implements Listener {
                         exception.printStackTrace();
 
                         Bukkit.getScheduler().runTask(plugin, () -> {
+
                             if (player.isOnline()) {
                                 player.kickPlayer(
                                         ChatColor.RED
@@ -67,6 +71,7 @@ public final class LoginListener implements Listener {
                     }
 
                     Bukkit.getScheduler().runTask(plugin, () -> {
+
                         if (!player.isOnline()) {
                             return;
                         }
@@ -75,16 +80,29 @@ public final class LoginListener implements Listener {
                             return;
                         }
 
+                        int timeoutSeconds = Math.max(
+                                1,
+                                plugin.getConfig().getInt(
+                                        "auth.timeout-seconds",
+                                        60
+                                )
+                        );
+
                         if (registered) {
+
                             player.sendMessage(
-                                    ChatColor.GOLD + "§lBLOODMOON SMP"
+                                    ChatColor.GOLD
+                                            + "" + ChatColor.BOLD
+                                            + "BLOODMOON SMP"
                             );
 
                             player.sendMessage(
                                     ChatColor.YELLOW
                                             + "➜ You have "
                                             + ChatColor.WHITE
-                                            + "60 seconds "
+                                            + ChatColor.BOLD
+                                            + timeoutSeconds
+                                            + " seconds "
                                             + ChatColor.YELLOW
                                             + "to login."
                             );
@@ -101,15 +119,20 @@ public final class LoginListener implements Listener {
                             TitleManager.showLogin(player);
 
                         } else {
+
                             player.sendMessage(
-                                    ChatColor.GOLD + "§lBLOODMOON SMP"
+                                    ChatColor.GOLD
+                                            + "" + ChatColor.BOLD
+                                            + "BLOODMOON SMP"
                             );
 
                             player.sendMessage(
                                     ChatColor.GREEN
                                             + "➜ You have "
                                             + ChatColor.WHITE
-                                            + "60 seconds "
+                                            + ChatColor.BOLD
+                                            + timeoutSeconds
+                                            + " seconds "
                                             + ChatColor.GREEN
                                             + "to register."
                             );
@@ -134,6 +157,7 @@ public final class LoginListener implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onQuit(PlayerQuitEvent event) {
+
         Player player = event.getPlayer();
         UUID uuid = player.getUniqueId();
 

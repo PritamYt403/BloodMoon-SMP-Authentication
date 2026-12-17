@@ -1,3 +1,4 @@
+
 package com.bloodmoon.police;
 
 import org.bukkit.Bukkit;
@@ -6,6 +7,7 @@ import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
+import org.bukkit.plugin.IllegalPluginAccessException;
 
 import java.util.UUID;
 
@@ -13,13 +15,16 @@ public final class ChangePasswordManager implements CommandExecutor {
 
     private final BloodMoonPolice plugin;
     private final AuthManager authManager;
+    private final LoginAttemptManager loginAttemptManager;
 
     public ChangePasswordManager(
             BloodMoonPolice plugin,
-            AuthManager authManager
+            AuthManager authManager,
+            LoginAttemptManager loginAttemptManager
     ) {
         this.plugin = plugin;
         this.authManager = authManager;
+        this.loginAttemptManager = loginAttemptManager;
     }
 
     @Override
@@ -44,6 +49,14 @@ public final class ChangePasswordManager implements CommandExecutor {
 
         UUID uuid = player.getUniqueId();
 
+        if (!loginAttemptManager.beginAttempt(uuid)) {
+            player.sendMessage(
+                    ChatColor.YELLOW
+                            + "Another authentication request is already processing."
+            );
+            return true;
+        }
+
         String oldPassword = args[0];
         String newPassword = args[1];
 
@@ -57,9 +70,10 @@ public final class ChangePasswordManager implements CommandExecutor {
                 newPassword
         ).whenComplete((result, error) -> {
 
-            Bukkit.getScheduler().runTask(plugin, () -> {
+            runOnMainThread(uuid, () -> {
 
                 if (!player.isOnline()) {
+                    loginAttemptManager.endAttempt(uuid);
                     return;
                 }
 
@@ -73,68 +87,90 @@ public final class ChangePasswordManager implements CommandExecutor {
                             ChatColor.RED
                                     + "Password change failed due to an internal error."
                     );
+
+                    loginAttemptManager.endAttempt(uuid);
                     return;
                 }
 
-                switch (result) {
+                try {
+                    switch (result) {
 
-                    case SUCCESS -> {
-                        player.sendMessage(
-                                ChatColor.GREEN
-                                        + "Password changed successfully!"
-                        );
+                        case SUCCESS -> {
+                            player.sendMessage(
+                                    ChatColor.GREEN
+                                            + "Password changed successfully!"
+                            );
 
-                        player.sendMessage(
-                                ChatColor.GRAY
-                                        + "Your new password is now active."
-                        );
+                            player.sendMessage(
+                                    ChatColor.GRAY
+                                            + "Your new password is now active."
+                            );
+                        }
+
+                        case NOT_AUTHENTICATED ->
+                                player.sendMessage(
+                                        ChatColor.RED
+                                                + "Please login before changing your password."
+                                );
+
+                        case WRONG_PASSWORD ->
+                                player.sendMessage(
+                                        ChatColor.RED
+                                                + "Your old password is incorrect."
+                                );
+
+                        case INVALID_PASSWORD ->
+                                player.sendMessage(
+                                        ChatColor.RED
+                                                + "New password must be at least 8 characters."
+                                );
+
+                        case SAME_PASSWORD ->
+                                player.sendMessage(
+                                        ChatColor.RED
+                                                + "New password must be different from old password."
+                                );
+
+                        case NOT_REGISTERED ->
+                                player.sendMessage(
+                                        ChatColor.RED
+                                                + "Account not found."
+                                );
+
+                        case DATABASE_ERROR ->
+                                player.sendMessage(
+                                        ChatColor.RED
+                                                + "Password update failed. Your old password remains unchanged."
+                                );
+
+                        default ->
+                                player.sendMessage(
+                                        ChatColor.RED
+                                                + "Password change failed."
+                                );
                     }
 
-                    case NOT_AUTHENTICATED ->
-                            player.sendMessage(
-                                    ChatColor.RED
-                                            + "Please login before changing your password."
-                            );
-
-                    case WRONG_PASSWORD ->
-                            player.sendMessage(
-                                    ChatColor.RED
-                                            + "Your old password is incorrect."
-                            );
-
-                    case INVALID_PASSWORD ->
-                            player.sendMessage(
-                                    ChatColor.RED
-                                            + "New password must be at least 8 characters."
-                            );
-
-                    case SAME_PASSWORD ->
-                            player.sendMessage(
-                                    ChatColor.RED
-                                            + "New password must be different from old password."
-                            );
-
-                    case NOT_REGISTERED ->
-                            player.sendMessage(
-                                    ChatColor.RED
-                                            + "Account not found."
-                            );
-
-                    case DATABASE_ERROR ->
-                            player.sendMessage(
-                                    ChatColor.RED
-                                            + "Password update failed. Your old password remains unchanged."
-                            );
-
-                    default ->
-                            player.sendMessage(
-                                    ChatColor.RED
-                                            + "Password change failed."
-                            );
+                } finally {
+                    loginAttemptManager.endAttempt(uuid);
                 }
             });
         });
 
         return true;
+    }
+
+    private void runOnMainThread(UUID uuid, Runnable task) {
+
+        if (!plugin.isEnabled()) {
+            loginAttemptManager.endAttempt(uuid);
+            return;
+        }
+
+        try {
+            Bukkit.getScheduler().runTask(plugin, task);
+
+        } catch (IllegalPluginAccessException exception) {
+            loginAttemptManager.endAttempt(uuid);
+        }
     }
 }

@@ -1,11 +1,14 @@
 package com.bloodmoon.police;
 
+import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Sound;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
+
+import java.util.UUID;
 
 public final class RegisterManager implements CommandExecutor {
 
@@ -58,62 +61,101 @@ public final class RegisterManager implements CommandExecutor {
             return true;
         }
 
-        AuthManager.Result result = authManager.register(
-                player.getUniqueId(),
-                player.getName(),
-                args[0]
+        UUID uuid = player.getUniqueId();
+        String username = player.getName();
+        String password = args[0];
+
+        player.sendMessage(
+                ChatColor.YELLOW + "Creating your account..."
         );
 
-        switch (result) {
+        authManager.registerAsync(uuid, username, password)
+                .whenComplete((result, error) -> {
 
-            case SUCCESS -> {
-                bossBarManager.stop(player);
+                    Bukkit.getScheduler().runTask(plugin, () -> {
 
-                player.sendMessage("§8§m--------------------------------");
-                player.sendMessage("§6§l BLOODMOON SMP");
-                player.sendMessage("§a✔ Registration Successful!");
-                player.sendMessage("§7Your account has been created.");
-                player.sendMessage("§7Enjoy playing on BloodMoon SMP!");
-                player.sendMessage("§8§m--------------------------------");
+                        if (!player.isOnline()) {
+                            return;
+                        }
 
-                TitleManager.showSuccess(player);
-                playSuccessSound(player);
-            }
+                        if (error != null || result == null) {
+                            plugin.getLogger().severe(
+                                    "Unexpected asynchronous registration failure for "
+                                            + uuid + ": " + error
+                            );
 
-            case INVALID_PASSWORD ->
-                    player.sendMessage(
-                            ChatColor.RED
-                                    + "Password must be at least 8 characters."
-                    );
+                            player.sendMessage(
+                                    ChatColor.RED
+                                            + "Registration failed due to an internal error."
+                            );
+                            return;
+                        }
 
-            case ALREADY_REGISTERED ->
-                    player.sendMessage(
-                            ChatColor.RED
-                                    + "You already have an account. Use /login."
-                    );
+                        switch (result) {
 
-            case ALREADY_AUTHENTICATED ->
-                    player.sendMessage(
-                            ChatColor.YELLOW
-                                    + "You are already authenticated."
-                    );
+                            case SUCCESS -> {
+                                authManager.authenticate(uuid);
+                                bossBarManager.stop(player);
 
-            case DATABASE_ERROR ->
-                    player.sendMessage(
-                            ChatColor.RED
-                                    + "Database error. Contact an administrator."
-                    );
+                                player.sendMessage(
+                                        "§8§m--------------------------------"
+                                );
+                                player.sendMessage("§6§l BLOODMOON SMP");
+                                player.sendMessage(
+                                        "§a✔ Registration Successful!"
+                                );
+                                player.sendMessage(
+                                        "§7Your account has been created."
+                                );
+                                player.sendMessage(
+                                        "§7Enjoy playing on BloodMoon SMP!"
+                                );
+                                player.sendMessage(
+                                        "§8§m--------------------------------"
+                                );
 
-            default ->
-                    player.sendMessage(
-                            ChatColor.RED + "Registration failed."
-                    );
-        }
+                                TitleManager.showSuccess(player);
+                                playSuccessSound(player);
+                            }
+
+                            case INVALID_PASSWORD ->
+                                    player.sendMessage(
+                                            ChatColor.RED
+                                                    + "Password must be at least 8 characters."
+                                    );
+
+                            case ALREADY_REGISTERED ->
+                                    player.sendMessage(
+                                            ChatColor.RED
+                                                    + "You already have an account. Use /login."
+                                    );
+
+                            case ALREADY_AUTHENTICATED ->
+                                    player.sendMessage(
+                                            ChatColor.YELLOW
+                                                    + "You are already authenticated."
+                                    );
+
+                            case DATABASE_ERROR ->
+                                    player.sendMessage(
+                                            ChatColor.RED
+                                                    + "Database error. Contact an administrator."
+                                    );
+
+                            default ->
+                                    player.sendMessage(
+                                            ChatColor.RED
+                                                    + "Registration failed."
+                                    );
+                        }
+                    });
+                });
 
         return true;
     }
 
     private void playSuccessSound(Player player) {
+
         if (!plugin.getConfig().getBoolean("sound.enabled", true)) {
             return;
         }

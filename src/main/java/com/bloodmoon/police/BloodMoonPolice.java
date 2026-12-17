@@ -18,12 +18,14 @@ public final class BloodMoonPolice extends JavaPlugin {
 
     @Override
     public void onEnable() {
+
         saveDefaultConfig();
 
         try {
             database = new DatabaseManager(this);
 
         } catch (Exception exception) {
+
             getLogger().severe(
                     "Could not safely open authentication database."
             );
@@ -45,7 +47,10 @@ public final class BloodMoonPolice extends JavaPlugin {
                 authManager
         );
 
-        loginAttemptManager = new LoginAttemptManager(this);
+        loginAttemptManager = new LoginAttemptManager(
+                this,
+                database
+        );
 
         backupManager = new BackupManager(
                 this,
@@ -114,18 +119,22 @@ public final class BloodMoonPolice extends JavaPlugin {
                 this
         );
 
-        getLogger().info("BloodMoonPolice enabled successfully.");
+        getLogger().info(
+                "BloodMoonPolice enabled successfully."
+        );
     }
 
     private void registerCommand(
             String name,
             CommandExecutor executor
     ) {
+
         PluginCommand command = getCommand(name);
 
         if (command == null) {
             throw new IllegalStateException(
-                    "Command '" + name + "' is missing from plugin.yml"
+                    "Command '" + name
+                            + "' is missing from plugin.yml"
             );
         }
 
@@ -139,6 +148,7 @@ public final class BloodMoonPolice extends JavaPlugin {
 
     @Override
     public void onDisable() {
+
         if (backupManager != null) {
             backupManager.stop();
         }
@@ -160,6 +170,7 @@ public final class BloodMoonPolice extends JavaPlugin {
                 database.close();
 
             } catch (SQLException exception) {
+
                 getLogger().severe(
                         "Database close failed: "
                                 + exception.getMessage()

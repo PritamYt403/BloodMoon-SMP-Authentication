@@ -1,3 +1,4 @@
+
 package com.bloodmoon.police;
 
 import org.bukkit.plugin.java.JavaPlugin;
@@ -69,7 +70,6 @@ public final class DatabaseManager implements AutoCloseable {
             );
         }
 
-        // Back up an existing database before applying schema migration.
         if (currentVersion > 0 && currentVersion < DATABASE_VERSION) {
             createPreMigrationBackup(currentVersion);
         }
@@ -161,15 +161,91 @@ public final class DatabaseManager implements AutoCloseable {
             );
         }
 
-        if (!Files.exists(backupPath) || Files.size(backupPath) <= 0) {
-            throw new IOException(
-                    "Pre-migration backup verification failed."
-            );
+        try {
+            verifyPreMigrationBackup(backupPath);
+
+        } catch (SQLException | IOException exception) {
+
+            try {
+                Files.deleteIfExists(backupPath);
+            } catch (IOException cleanupException) {
+                exception.addSuppressed(cleanupException);
+            }
+
+            throw exception;
         }
 
         plugin.getLogger().info(
-                "Pre-migration database backup created: " + backupPath
+                "Verified pre-migration database backup created: "
+                        + backupPath
         );
+    }
+
+    private void verifyPreMigrationBackup(Path backupPath)
+            throws SQLException, IOException {
+
+        if (!Files.exists(backupPath) || Files.size(backupPath) <= 0) {
+            throw new IOException(
+                    "Pre-migration backup is missing or empty."
+            );
+        }
+
+        String url = "jdbc:sqlite:" + backupPath.toAbsolutePath();
+
+        try (Connection backupConnection =
+                     DriverManager.getConnection(url);
+             Statement statement = backupConnection.createStatement()) {
+
+            try (ResultSet result =
+                         statement.executeQuery("PRAGMA integrity_check")) {
+
+                if (!result.next()
+                        || !"ok".equalsIgnoreCase(result.getString(1))) {
+
+                    throw new SQLException(
+                            "Pre-migration backup integrity check failed."
+                    );
+                }
+
+                if (result.next()) {
+                    throw new SQLException(
+                            "Pre-migration backup integrity check "
+                                    + "returned unexpected results."
+                    );
+                }
+            }
+
+            boolean playersTableExists;
+
+            try (ResultSet result = statement.executeQuery("""
+                    SELECT 1
+                    FROM sqlite_master
+                    WHERE type = 'table'
+                    AND name = 'players'
+                    LIMIT 1
+                    """)) {
+
+                playersTableExists = result.next();
+            }
+
+            if (!playersTableExists) {
+                throw new SQLException(
+                        "Pre-migration backup is missing the players table."
+                );
+            }
+
+            try (ResultSet result =
+                         statement.executeQuery("SELECT COUNT(*) FROM players")) {
+
+                if (!result.next()) {
+                    throw new SQLException(
+                            "Could not verify players table in migration backup."
+                    );
+                }
+
+                result.getLong(1);
+            }
+        }
     }
 
     private synchronized void checkDatabaseIntegrity()
@@ -330,7 +406,6 @@ public final class DatabaseManager implements AutoCloseable {
         }
     }
 
-    // Save or replace a player's lockout expiry.
     public synchronized void saveLockout(
             UUID uuid,
             long expiresAt
@@ -359,7 +434,6 @@ public final class DatabaseManager implements AutoCloseable {
         }
     }
 
-    // Retrieve a player's saved lockout expiry.
     public synchronized OptionalLong getLockoutExpiry(UUID uuid)
             throws SQLException {
 
@@ -387,7 +461,6 @@ public final class DatabaseManager implements AutoCloseable {
         }
     }
 
-    // Delete a player's expired or cleared lockout.
     public synchronized void deleteLockout(UUID uuid)
             throws SQLException {
 

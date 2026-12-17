@@ -35,13 +35,16 @@ public final class RegisterManager implements CommandExecutor {
 
         if (args.length != 2) {
             player.sendMessage(
-                    ChatColor.RED + "Usage: /register <password> <confirm>"
+                    ChatColor.RED
+                            + "Usage: /register <password> <confirm>"
             );
             return true;
         }
 
         if (!args[0].equals(args[1])) {
-            player.sendMessage(ChatColor.RED + "Passwords do not match.");
+            player.sendMessage(
+                    ChatColor.RED + "Passwords do not match."
+            );
             return true;
         }
 
@@ -66,7 +69,9 @@ public final class RegisterManager implements CommandExecutor {
                 player.sendTitle(
                         "§a§lREGISTER SUCCESS",
                         "§7Welcome to BloodMoon SMP",
-                        10, 50, 10
+                        10,
+                        50,
+                        10
                 );
 
                 player.playSound(
@@ -79,24 +84,32 @@ public final class RegisterManager implements CommandExecutor {
 
             case INVALID_PASSWORD ->
                     player.sendMessage(
-                            "§cPassword must be at least 8 characters."
+                            ChatColor.RED
+                                    + "Password must be at least 8 characters."
                     );
 
             case ALREADY_REGISTERED ->
                     player.sendMessage(
-                            "§cYou already have an account. Use /login."
+                            ChatColor.RED
+                                    + "You already have an account. Use /login."
                     );
 
             case ALREADY_AUTHENTICATED ->
-                    player.sendMessage("§eYou are already authenticated.");
+                    player.sendMessage(
+                            ChatColor.YELLOW
+                                    + "You are already authenticated."
+                    );
 
             case DATABASE_ERROR ->
                     player.sendMessage(
-                            "§cDatabase error. Contact an administrator."
+                            ChatColor.RED
+                                    + "Database error. Contact an administrator."
                     );
 
             default ->
-                    player.sendMessage("§cRegistration failed.");
+                    player.sendMessage(
+                            ChatColor.RED + "Registration failed."
+                    );
         }
 
         return true;

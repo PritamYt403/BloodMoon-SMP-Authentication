@@ -27,18 +27,31 @@ public final class BloodMoonPolice extends JavaPlugin {
             getLogger().severe(
                     "Could not safely open authentication database."
             );
+
             exception.printStackTrace();
             getServer().getPluginManager().disablePlugin(this);
             return;
         }
 
         sessions = new SessionManager();
-        authManager = new AuthManager(database, sessions);
 
-        bossBarManager = new BossBarManager(this, authManager);
+        authManager = new AuthManager(
+                database,
+                sessions
+        );
+
+        bossBarManager = new BossBarManager(
+                this,
+                authManager
+        );
+
         loginAttemptManager = new LoginAttemptManager(this);
 
-        backupManager = new BackupManager(this, database);
+        backupManager = new BackupManager(
+                this,
+                database
+        );
+
         backupManager.start();
 
         registerCommand(
@@ -52,7 +65,10 @@ public final class BloodMoonPolice extends JavaPlugin {
 
         registerCommand(
                 "register",
-                new RegisterManager(authManager, bossBarManager)
+                new RegisterManager(
+                        authManager,
+                        bossBarManager
+                )
         );
 
         registerCommand(
@@ -66,7 +82,12 @@ public final class BloodMoonPolice extends JavaPlugin {
         );
 
         getServer().getPluginManager().registerEvents(
-                new LoginListener(this, authManager, bossBarManager),
+                new LoginListener(
+                        this,
+                        authManager,
+                        bossBarManager,
+                        loginAttemptManager
+                ),
                 this
         );
 
@@ -123,6 +144,10 @@ public final class BloodMoonPolice extends JavaPlugin {
             bossBarManager.stopAll();
         }
 
+        if (loginAttemptManager != null) {
+            loginAttemptManager.clearAll();
+        }
+
         if (sessions != null) {
             sessions.clearAll();
         }
@@ -130,11 +155,13 @@ public final class BloodMoonPolice extends JavaPlugin {
         if (database != null) {
             try {
                 database.close();
+
             } catch (SQLException exception) {
                 getLogger().severe(
                         "Database close failed: "
                                 + exception.getMessage()
                 );
+
                 exception.printStackTrace();
             }
         }

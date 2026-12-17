@@ -17,16 +17,19 @@ commands:
   login:
     description: Login to your account
     usage: /login <password>
+    permission: bloodmoonpolice.auth
 
   register:
     description: Register your account
     usage: /register <password> <confirm>
+    permission: bloodmoonpolice.auth
 
   changepassword:
     description: Change your password
     usage: /changepassword <old> <new>
     aliases:
       - changepass
+    permission: bloodmoonpolice.auth
 
   authbackup:
     description: Create a verified authentication database backup
@@ -34,6 +37,10 @@ commands:
     permission: bloodmoonpolice.admin
 
 permissions:
+  bloodmoonpolice.auth:
+    description: Allows players to use authentication commands
+    default: true
+
   bloodmoonpolice.admin:
     description: Allows manual authentication database backups
     default: op

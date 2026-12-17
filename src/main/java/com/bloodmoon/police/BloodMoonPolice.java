@@ -15,6 +15,7 @@ public final class BloodMoonPolice extends JavaPlugin {
     private AuthManager authManager;
     private BossBarManager bossBarManager;
     private LoginAttemptManager loginAttemptManager;
+    private BackupManager backupManager;
 
     @Override
     public void onEnable() {
@@ -37,6 +38,9 @@ public final class BloodMoonPolice extends JavaPlugin {
         bossBarManager = new BossBarManager(this, authManager);
         loginAttemptManager = new LoginAttemptManager(this);
 
+        backupManager = new BackupManager(this, database);
+        backupManager.start();
+
         registerCommand(
                 "login",
                 new LoginManager(
@@ -54,6 +58,11 @@ public final class BloodMoonPolice extends JavaPlugin {
         registerCommand(
                 "changepassword",
                 new ChangePasswordManager(authManager)
+        );
+
+        registerCommand(
+                "authbackup",
+                new BackupCommand(backupManager)
         );
 
         getServer().getPluginManager().registerEvents(
@@ -106,6 +115,10 @@ public final class BloodMoonPolice extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        if (backupManager != null) {
+            backupManager.stop();
+        }
+
         if (bossBarManager != null) {
             bossBarManager.stopAll();
         }
@@ -145,5 +158,9 @@ public final class BloodMoonPolice extends JavaPlugin {
 
     public LoginAttemptManager getLoginAttemptManager() {
         return loginAttemptManager;
+    }
+
+    public BackupManager getBackupManager() {
+        return backupManager;
     }
 }

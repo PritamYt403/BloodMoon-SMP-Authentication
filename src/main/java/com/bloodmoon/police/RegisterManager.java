@@ -41,11 +41,6 @@ public final class RegisterManager implements CommandExecutor {
             return true;
         }
 
-        if (loginAttemptManager.isLockedOut(player.getUniqueId())) {
-            loginAttemptManager.notifyLockedOut(player);
-            return true;
-        }
-
         if (args.length != 2) {
             player.sendMessage(
                     ChatColor.RED
@@ -62,96 +57,169 @@ public final class RegisterManager implements CommandExecutor {
         }
 
         UUID uuid = player.getUniqueId();
+
+        if (!loginAttemptManager.beginAttempt(uuid)) {
+            player.sendMessage(
+                    ChatColor.YELLOW
+                            + "An authentication request is already processing."
+            );
+            return true;
+        }
+
         String username = player.getName();
         String password = args[0];
 
         player.sendMessage(
-                ChatColor.YELLOW + "Creating your account..."
+                ChatColor.YELLOW + "Checking registration..."
         );
 
-        authManager.registerAsync(uuid, username, password)
-                .whenComplete((result, error) -> {
+        loginAttemptManager.checkLockoutAsync(uuid)
+                .whenComplete((lockoutStatus, lockoutError) -> {
 
-                    Bukkit.getScheduler().runTask(plugin, () -> {
+                    runOnMainThread(() -> {
 
                         if (!player.isOnline()) {
+                            loginAttemptManager.endAttempt(uuid);
                             return;
                         }
 
-                        if (error != null || result == null) {
+                        if (lockoutError != null || lockoutStatus == null) {
                             plugin.getLogger().severe(
-                                    "Unexpected asynchronous registration failure for "
-                                            + uuid + ": " + error
+                                    "Unexpected lockout check failure for "
+                                            + uuid + ": " + lockoutError
                             );
 
                             player.sendMessage(
                                     ChatColor.RED
-                                            + "Registration failed due to an internal error."
+                                            + "Authentication is temporarily unavailable."
                             );
+
+                            loginAttemptManager.endAttempt(uuid);
                             return;
                         }
 
-                        switch (result) {
+                        if (lockoutStatus
+                                == LoginAttemptManager.LockoutStatus.LOCKED
+                                || lockoutStatus
+                                == LoginAttemptManager.LockoutStatus.UNAVAILABLE) {
 
-                            case SUCCESS -> {
-                                authManager.authenticate(uuid);
-                                bossBarManager.stop(player);
-
-                                player.sendMessage(
-                                        "§8§m--------------------------------"
-                                );
-                                player.sendMessage("§6§l BLOODMOON SMP");
-                                player.sendMessage(
-                                        "§a✔ Registration Successful!"
-                                );
-                                player.sendMessage(
-                                        "§7Your account has been created."
-                                );
-                                player.sendMessage(
-                                        "§7Enjoy playing on BloodMoon SMP!"
-                                );
-                                player.sendMessage(
-                                        "§8§m--------------------------------"
-                                );
-
-                                TitleManager.showSuccess(player);
-                                playSuccessSound(player);
-                            }
-
-                            case INVALID_PASSWORD ->
-                                    player.sendMessage(
-                                            ChatColor.RED
-                                                    + "Password must be at least 8 characters."
-                                    );
-
-                            case ALREADY_REGISTERED ->
-                                    player.sendMessage(
-                                            ChatColor.RED
-                                                    + "You already have an account. Use /login."
-                                    );
-
-                            case ALREADY_AUTHENTICATED ->
-                                    player.sendMessage(
-                                            ChatColor.YELLOW
-                                                    + "You are already authenticated."
-                                    );
-
-                            case DATABASE_ERROR ->
-                                    player.sendMessage(
-                                            ChatColor.RED
-                                                    + "Database error. Contact an administrator."
-                                    );
-
-                            default ->
-                                    player.sendMessage(
-                                            ChatColor.RED
-                                                    + "Registration failed."
-                                    );
+                            loginAttemptManager.notifyLockedOut(player);
+                            loginAttemptManager.endAttempt(uuid);
+                            return;
                         }
+
+                        authManager.registerAsync(
+                                uuid,
+                                username,
+                                password
+                        ).whenComplete((result, error) -> {
+
+                            runOnMainThread(() -> {
+
+                                if (!player.isOnline()) {
+                                    loginAttemptManager.endAttempt(uuid);
+                                    return;
+                                }
+
+                                if (error != null || result == null) {
+                                    plugin.getLogger().severe(
+                                            "Unexpected asynchronous registration failure for "
+                                                    + uuid + ": " + error
+                                    );
+
+                                    player.sendMessage(
+                                            ChatColor.RED
+                                                    + "Registration failed due to an internal error."
+                                    );
+
+                                    loginAttemptManager.endAttempt(uuid);
+                                    return;
+                                }
+
+                                handleRegistrationResult(
+                                        player,
+                                        uuid,
+                                        result
+                                );
+                            });
+                        });
                     });
                 });
 
         return true;
+    }
+
+    private void handleRegistrationResult(
+            Player player,
+            UUID uuid,
+            AuthManager.Result result
+    ) {
+        switch (result) {
+
+            case SUCCESS -> {
+                authManager.authenticate(uuid);
+                bossBarManager.stop(player);
+
+                player.sendMessage(
+                        "§8§m--------------------------------"
+                );
+                player.sendMessage("§6§l BLOODMOON SMP");
+                player.sendMessage(
+                        "§a✔ Registration Successful!"
+                );
+                player.sendMessage(
+                        "§7Your account has been created."
+                );
+                player.sendMessage(
+                        "§7Enjoy playing on BloodMoon SMP!"
+                );
+                player.sendMessage(
+                        "§8§m--------------------------------"
+                );
+
+                TitleManager.showSuccess(player);
+                playSuccessSound(player);
+            }
+
+            case INVALID_PASSWORD ->
+                    player.sendMessage(
+                            ChatColor.RED
+                                    + "Password must be at least 8 characters."
+                    );
+
+            case ALREADY_REGISTERED ->
+                    player.sendMessage(
+                            ChatColor.RED
+                                    + "You already have an account. Use /login."
+                    );
+
+            case ALREADY_AUTHENTICATED ->
+                    player.sendMessage(
+                            ChatColor.YELLOW
+                                    + "You are already authenticated."
+                    );
+
+            case DATABASE_ERROR ->
+                    player.sendMessage(
+                            ChatColor.RED
+                                    + "Database error. Contact an administrator."
+                    );
+
+            default ->
+                    player.sendMessage(
+                            ChatColor.RED + "Registration failed."
+                    );
+        }
+
+        loginAttemptManager.endAttempt(uuid);
+    }
+
+    private void runOnMainThread(Runnable task) {
+        if (!plugin.isEnabled()) {
+            return;
+        }
+
+        Bukkit.getScheduler().runTask(plugin, task);
     }
 
     private void playSuccessSound(Player player) {

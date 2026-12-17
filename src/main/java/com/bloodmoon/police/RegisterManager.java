@@ -1,4 +1,3 @@
-
 package com.bloodmoon.police;
 
 import org.bukkit.ChatColor;
@@ -13,15 +12,18 @@ public final class RegisterManager implements CommandExecutor {
     private final BloodMoonPolice plugin;
     private final AuthManager authManager;
     private final BossBarManager bossBarManager;
+    private final LoginAttemptManager loginAttemptManager;
 
     public RegisterManager(
             BloodMoonPolice plugin,
             AuthManager authManager,
-            BossBarManager bossBarManager
+            BossBarManager bossBarManager,
+            LoginAttemptManager loginAttemptManager
     ) {
         this.plugin = plugin;
         this.authManager = authManager;
         this.bossBarManager = bossBarManager;
+        this.loginAttemptManager = loginAttemptManager;
     }
 
     @Override
@@ -33,6 +35,11 @@ public final class RegisterManager implements CommandExecutor {
     ) {
         if (!(sender instanceof Player player)) {
             sender.sendMessage("Players only.");
+            return true;
+        }
+
+        if (loginAttemptManager.isLockedOut(player.getUniqueId())) {
+            loginAttemptManager.notifyLockedOut(player);
             return true;
         }
 
@@ -70,7 +77,6 @@ public final class RegisterManager implements CommandExecutor {
                 player.sendMessage("§8§m--------------------------------");
 
                 TitleManager.showSuccess(player);
-
                 playSuccessSound(player);
             }
 
@@ -112,15 +118,13 @@ public final class RegisterManager implements CommandExecutor {
             return;
         }
 
-        if (!player.isOnline()) {
-            return;
+        if (player.isOnline()) {
+            player.playSound(
+                    player.getLocation(),
+                    Sound.UI_TOAST_CHALLENGE_COMPLETE,
+                    1.0f,
+                    1.0f
+            );
         }
-
-        player.playSound(
-                player.getLocation(),
-                Sound.UI_TOAST_CHALLENGE_COMPLETE,
-                1.0f,
-                1.0f
-        );
     }
 }

@@ -1,17 +1,24 @@
-
 package com.bloodmoon.police;
 
+import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
+import java.util.UUID;
+
 public final class ChangePasswordManager implements CommandExecutor {
 
+    private final BloodMoonPolice plugin;
     private final AuthManager authManager;
 
-    public ChangePasswordManager(AuthManager authManager) {
+    public ChangePasswordManager(
+            BloodMoonPolice plugin,
+            AuthManager authManager
+    ) {
+        this.plugin = plugin;
         this.authManager = authManager;
     }
 
@@ -22,7 +29,6 @@ public final class ChangePasswordManager implements CommandExecutor {
             String label,
             String[] args
     ) {
-
         if (!(sender instanceof Player player)) {
             sender.sendMessage("Players only.");
             return true;
@@ -36,54 +42,98 @@ public final class ChangePasswordManager implements CommandExecutor {
             return true;
         }
 
-        AuthManager.Result result = authManager.changePassword(
-                player.getUniqueId(),
-                args[0],
-                args[1]
+        UUID uuid = player.getUniqueId();
+
+        String oldPassword = args[0];
+        String newPassword = args[1];
+
+        player.sendMessage(
+                ChatColor.YELLOW + "Changing your password..."
         );
 
-        switch (result) {
+        authManager.changePasswordAsync(
+                uuid,
+                oldPassword,
+                newPassword
+        ).whenComplete((result, error) -> {
 
-            case SUCCESS -> {
-                player.sendMessage(
-                        ChatColor.GREEN
-                                + "Password changed successfully!"
-                );
+            Bukkit.getScheduler().runTask(plugin, () -> {
 
-                player.sendMessage(
-                        ChatColor.GRAY
-                                + "Your new password is now active."
-                );
-            }
+                if (!player.isOnline()) {
+                    return;
+                }
 
-            case NOT_AUTHENTICATED ->
-                    player.sendMessage(ChatColor.RED
-                            + "Please login before changing your password.");
+                if (error != null || result == null) {
+                    plugin.getLogger().severe(
+                            "Unexpected asynchronous password change failure for "
+                                    + uuid + ": " + error
+                    );
 
-            case WRONG_PASSWORD ->
-                    player.sendMessage(ChatColor.RED
-                            + "Your old password is incorrect.");
+                    player.sendMessage(
+                            ChatColor.RED
+                                    + "Password change failed due to an internal error."
+                    );
+                    return;
+                }
 
-            case INVALID_PASSWORD ->
-                    player.sendMessage(ChatColor.RED
-                            + "New password must be at least 8 characters.");
+                switch (result) {
 
-            case SAME_PASSWORD ->
-                    player.sendMessage(ChatColor.RED
-                            + "New password must be different from old password.");
+                    case SUCCESS -> {
+                        player.sendMessage(
+                                ChatColor.GREEN
+                                        + "Password changed successfully!"
+                        );
 
-            case NOT_REGISTERED ->
-                    player.sendMessage(ChatColor.RED
-                            + "Account not found.");
+                        player.sendMessage(
+                                ChatColor.GRAY
+                                        + "Your new password is now active."
+                        );
+                    }
 
-            case DATABASE_ERROR ->
-                    player.sendMessage(ChatColor.RED
-                            + "Password update failed. Your old password remains unchanged.");
+                    case NOT_AUTHENTICATED ->
+                            player.sendMessage(
+                                    ChatColor.RED
+                                            + "Please login before changing your password."
+                            );
 
-            default ->
-                    player.sendMessage(ChatColor.RED
-                            + "Password change failed.");
-        }
+                    case WRONG_PASSWORD ->
+                            player.sendMessage(
+                                    ChatColor.RED
+                                            + "Your old password is incorrect."
+                            );
+
+                    case INVALID_PASSWORD ->
+                            player.sendMessage(
+                                    ChatColor.RED
+                                            + "New password must be at least 8 characters."
+                            );
+
+                    case SAME_PASSWORD ->
+                            player.sendMessage(
+                                    ChatColor.RED
+                                            + "New password must be different from old password."
+                            );
+
+                    case NOT_REGISTERED ->
+                            player.sendMessage(
+                                    ChatColor.RED
+                                            + "Account not found."
+                            );
+
+                    case DATABASE_ERROR ->
+                            player.sendMessage(
+                                    ChatColor.RED
+                                            + "Password update failed. Your old password remains unchanged."
+                            );
+
+                    default ->
+                            player.sendMessage(
+                                    ChatColor.RED
+                                            + "Password change failed."
+                            );
+                }
+            });
+        });
 
         return true;
     }

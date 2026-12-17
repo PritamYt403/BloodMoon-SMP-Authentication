@@ -4,6 +4,7 @@ package com.bloodmoon.police;
 import org.bukkit.Bukkit;
 import org.bukkit.scheduler.BukkitTask;
 
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -17,12 +18,13 @@ import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
 import java.util.List;
+import java.util.UUID;
 import java.util.stream.Stream;
 
 public final class BackupManager {
 
     private static final DateTimeFormatter FORMATTER =
-            DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss")
+            DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss-SSS")
                     .withZone(ZoneOffset.UTC);
 
     private final BloodMoonPolice plugin;
@@ -75,6 +77,7 @@ public final class BackupManager {
     }
 
     public synchronized Path createBackup() throws Exception {
+
         Path backupFolder = plugin.getDataFolder()
                 .toPath()
                 .resolve("backups");
@@ -83,41 +86,80 @@ public final class BackupManager {
 
         String timestamp = FORMATTER.format(Instant.now());
 
+        String uniqueId = UUID.randomUUID()
+                .toString()
+                .substring(0, 8);
+
+        String filename = "auth-" + timestamp + "-" + uniqueId;
+
         Path temporary = backupFolder.resolve(
-                "auth-" + timestamp + ".tmp.db"
+                filename + ".tmp.db"
         );
 
         Path destination = backupFolder.resolve(
-                "auth-" + timestamp + ".db"
+                filename + ".db"
         );
 
         try {
+            if (Files.exists(temporary)
+                    || Files.exists(destination)) {
+                throw new IllegalStateException(
+                        "Backup filename collision detected."
+                );
+            }
+
             database.createBackup(temporary);
 
             verifyBackup(temporary);
 
-            Files.move(
-                    temporary,
-                    destination,
-                    StandardCopyOption.ATOMIC_MOVE
-            );
+            try {
+                Files.move(
+                        temporary,
+                        destination,
+                        StandardCopyOption.ATOMIC_MOVE
+                );
 
-            retainBackups(backupFolder);
+            } catch (AtomicMoveNotSupportedException exception) {
+
+                plugin.getLogger().warning(
+                        "Atomic move is not supported. "
+                                + "Using a normal move for the verified backup."
+                );
+
+                Files.move(
+                        temporary,
+                        destination
+                );
+            }
 
             plugin.getLogger().info(
                     "Verified database backup created: "
                             + destination.getFileName()
             );
 
+            try {
+                retainBackups(backupFolder);
+
+            } catch (Exception exception) {
+                plugin.getLogger().severe(
+                        "Backup was created, but old backup cleanup failed: "
+                                + exception.getMessage()
+                );
+                exception.printStackTrace();
+            }
+
             return destination;
 
         } catch (Exception exception) {
+
             Files.deleteIfExists(temporary);
+
             throw exception;
         }
     }
 
     private void verifyBackup(Path backup) throws SQLException {
+
         String url = "jdbc:sqlite:" + backup.toAbsolutePath();
 
         try (Connection testConnection =
@@ -129,6 +171,7 @@ public final class BackupManager {
 
                 if (!result.next()
                         || !"ok".equalsIgnoreCase(result.getString(1))) {
+
                     throw new SQLException(
                             "Backup integrity verification failed."
                     );
@@ -151,11 +194,14 @@ public final class BackupManager {
                             "Backup player table verification failed."
                     );
                 }
+
+                result.getLong(1);
             }
         }
     }
 
     private void retainBackups(Path folder) throws Exception {
+
         int maximum = Math.max(
                 1,
                 plugin.getConfig().getInt("backup.max-backups", 20)
@@ -164,12 +210,14 @@ public final class BackupManager {
         List<Path> backups;
 
         try (Stream<Path> stream = Files.list(folder)) {
+
             backups = stream
                     .filter(path -> path.getFileName()
                             .toString()
                             .matches(
                                     "auth-\\d{4}-\\d{2}-\\d{2}_"
-                                            + "\\d{2}-\\d{2}-\\d{2}\\.db"
+                                            + "\\d{2}-\\d{2}-\\d{2}-"
+                                            + "\\d{3}-[a-f0-9]{8}\\.db"
                             ))
                     .sorted(
                             Comparator.<Path, String>comparing(
@@ -185,6 +233,7 @@ public final class BackupManager {
     }
 
     public void stop() {
+
         if (backupTask != null) {
             backupTask.cancel();
             backupTask = null;

@@ -11,25 +11,39 @@ public final class TitleManager {
 
     public static void showLogin(Player player) {
         player.sendTitle(
-                ChatColor.RED + "LOGIN REQUIRED",
-                ChatColor.GRAY + "Use /login <password>",
-                10, 40, 10
+                ChatColor.GOLD + "" + ChatColor.BOLD
+                        + "BLOODMOON SMP",
+                ChatColor.YELLOW + "LOGIN REQUIRED "
+                        + ChatColor.GRAY
+                        + "Use /login <password>",
+                10,
+                80,
+                10
         );
     }
 
     public static void showRegister(Player player) {
         player.sendTitle(
-                ChatColor.GREEN + "REGISTER REQUIRED",
-                ChatColor.GRAY + "Use /register <password> <confirm>",
-                10, 40, 10
+                ChatColor.GOLD + "" + ChatColor.BOLD
+                        + "BLOODMOON SMP",
+                ChatColor.GREEN + "REGISTER REQUIRED "
+                        + ChatColor.GRAY
+                        + "Use /register <password> <confirm>",
+                10,
+                80,
+                10
         );
     }
 
     public static void showSuccess(Player player) {
         player.sendTitle(
-                ChatColor.GREEN + "AUTHENTICATED",
-                ChatColor.GRAY + "Welcome to BloodMoon SMP",
-                10, 40, 10
+                ChatColor.GREEN + "" + ChatColor.BOLD
+                        + "AUTHENTICATION SUCCESS",
+                ChatColor.GRAY + "Welcome to "
+                        + ChatColor.GOLD + "BloodMoon SMP",
+                10,
+                50,
+                10
         );
     }
 }

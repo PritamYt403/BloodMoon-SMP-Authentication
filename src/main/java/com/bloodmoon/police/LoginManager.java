@@ -55,21 +55,14 @@ public final class LoginManager implements CommandExecutor {
                 bossBarManager.stop(player);
 
                 player.sendMessage("§8§m--------------------------------");
-                player.sendMessage("§d§l BLOODMOON SMP");
+                player.sendMessage("§6§l BLOODMOON SMP");
                 player.sendMessage("§a✔ Login Successful!");
                 player.sendMessage("§7Welcome back to BloodMoon SMP.");
                 player.sendMessage("§8§m--------------------------------");
 
-                player.sendTitle(
-                        "§a§lLOGIN SUCCESS",
-                        "§7Welcome back to BloodMoon SMP",
-                        10,
-                        50,
-                        10
-                );
+                TitleManager.showSuccess(player);
 
-                if (player.isOnline()
-                        && pluginSoundEnabled(player)) {
+                if (player.isOnline()) {
                     player.playSound(
                             player.getLocation(),
                             Sound.ENTITY_PLAYER_LEVELUP,
@@ -106,9 +99,5 @@ public final class LoginManager implements CommandExecutor {
         }
 
         return true;
-    }
-
-    private boolean pluginSoundEnabled(Player player) {
-        return player.isOnline();
     }
 }

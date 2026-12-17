@@ -20,6 +20,7 @@ public final class LoginAttemptManager {
     }
 
     public void recordFailure(Player player) {
+
         if (player == null || !player.isOnline()) {
             return;
         }
@@ -34,20 +35,23 @@ public final class LoginAttemptManager {
                 )
         );
 
-        int current = attempts.merge(
+        int current = attempts.compute(
                 uuid,
-                1,
-                Integer::sum
+                (key, previous) -> Math.min(
+                        maximum,
+                        (previous == null ? 0 : previous) + 1
+                )
         );
 
         if (current >= maximum) {
-            attempts.remove(uuid);
 
             player.kickPlayer(
                     ChatColor.RED
                             + "Too many incorrect password attempts!\n"
                             + ChatColor.GRAY
-                            + "Please rejoin and try again."
+                            + "Your login attempts are temporarily blocked.\n"
+                            + ChatColor.YELLOW
+                            + "You may try again after restarting the server."
             );
 
             return;

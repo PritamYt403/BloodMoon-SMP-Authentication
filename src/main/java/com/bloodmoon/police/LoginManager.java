@@ -37,12 +37,16 @@ public final class LoginManager implements CommandExecutor {
         }
 
         if (args.length != 1) {
-            player.sendMessage(ChatColor.RED + "Usage: /login <password>");
+            player.sendMessage(
+                    ChatColor.RED + "Usage: /login <password>"
+            );
             return true;
         }
 
-        AuthManager.Result result =
-                authManager.login(player.getUniqueId(), args[0]);
+        AuthManager.Result result = authManager.login(
+                player.getUniqueId(),
+                args[0]
+        );
 
         switch (result) {
 
@@ -59,35 +63,52 @@ public final class LoginManager implements CommandExecutor {
                 player.sendTitle(
                         "§a§lLOGIN SUCCESS",
                         "§7Welcome back to BloodMoon SMP",
-                        10, 50, 10
+                        10,
+                        50,
+                        10
                 );
 
-                player.playSound(
-                        player.getLocation(),
-                        Sound.ENTITY_PLAYER_LEVELUP,
-                        1.0f,
-                        1.2f
-                );
+                if (player.isOnline()
+                        && pluginSoundEnabled(player)) {
+                    player.playSound(
+                            player.getLocation(),
+                            Sound.ENTITY_PLAYER_LEVELUP,
+                            1.0f,
+                            1.2f
+                    );
+                }
             }
 
             case ALREADY_AUTHENTICATED ->
-                    player.sendMessage("§eYou are already logged in.");
+                    player.sendMessage(
+                            ChatColor.YELLOW + "You are already logged in."
+                    );
 
             case NOT_REGISTERED ->
-                    player.sendMessage("§cYou are not registered. Use /register.");
+                    player.sendMessage(
+                            ChatColor.RED
+                                    + "You are not registered. Use /register."
+                    );
 
             case WRONG_PASSWORD ->
                     loginAttemptManager.recordFailure(player);
 
             case DATABASE_ERROR ->
                     player.sendMessage(
-                            "§cDatabase error. Contact an administrator."
+                            ChatColor.RED
+                                    + "Database error. Contact an administrator."
                     );
 
             default ->
-                    player.sendMessage("§cLogin failed.");
+                    player.sendMessage(
+                            ChatColor.RED + "Login failed."
+                    );
         }
 
         return true;
+    }
+
+    private boolean pluginSoundEnabled(Player player) {
+        return player.isOnline();
     }
 }

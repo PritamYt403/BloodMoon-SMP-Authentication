@@ -24,7 +24,7 @@ public final class DatabaseManager implements AutoCloseable {
         Path folder = plugin.getDataFolder().toPath().resolve("database");
         Files.createDirectories(folder);
 
-        this.databasePath = folder.resolve("auth.db");
+        databasePath = folder.resolve("auth.db");
 
         connect();
         initializeDatabase();
@@ -44,14 +44,12 @@ public final class DatabaseManager implements AutoCloseable {
     }
 
     private synchronized void initializeDatabase() throws SQLException {
-
         checkDatabaseIntegrity();
 
         int currentVersion;
 
         try (Statement statement = connection.createStatement();
              ResultSet result = statement.executeQuery("PRAGMA user_version")) {
-
             currentVersion = result.next() ? result.getInt(1) : 0;
         }
 
@@ -67,7 +65,6 @@ public final class DatabaseManager implements AutoCloseable {
             connection.setAutoCommit(false);
 
             try (Statement statement = connection.createStatement()) {
-
                 statement.execute("""
                     CREATE TABLE IF NOT EXISTS players (
                         uuid TEXT PRIMARY KEY NOT NULL,
@@ -102,20 +99,19 @@ public final class DatabaseManager implements AutoCloseable {
     }
 
     private synchronized void checkDatabaseIntegrity() throws SQLException {
-
         try (Statement statement = connection.createStatement();
              ResultSet result = statement.executeQuery("PRAGMA integrity_check")) {
 
-            if (!result.next() || !"ok".equalsIgnoreCase(result.getString(1))) {
+            if (!result.next()
+                    || !"ok".equalsIgnoreCase(result.getString(1))) {
                 throw new SQLException(
-                        "Database integrity check failed. Database will not be modified."
+                        "Database integrity check failed."
                 );
             }
         }
     }
 
     public synchronized boolean accountExists(UUID uuid) throws SQLException {
-
         String sql = "SELECT 1 FROM players WHERE uuid = ? LIMIT 1";
 
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
@@ -197,7 +193,6 @@ public final class DatabaseManager implements AutoCloseable {
             }
 
             connection.commit();
-
             return updated == 1;
 
         } catch (SQLException exception) {
@@ -229,13 +224,32 @@ public final class DatabaseManager implements AutoCloseable {
         }
     }
 
+    public synchronized void createBackup(Path destination)
+            throws SQLException {
+
+        if (connection == null || connection.isClosed()) {
+            throw new SQLException("Database connection is closed.");
+        }
+
+        if (Files.exists(destination)) {
+            throw new SQLException("Backup destination already exists.");
+        }
+
+        String safePath = destination.toAbsolutePath()
+                .toString()
+                .replace("'", "''");
+
+        try (Statement statement = connection.createStatement()) {
+            statement.execute("VACUUM INTO '" + safePath + "'");
+        }
+    }
+
     public Path getDatabasePath() {
         return databasePath;
     }
 
     @Override
     public synchronized void close() throws SQLException {
-
         if (connection == null || connection.isClosed()) {
             return;
         }

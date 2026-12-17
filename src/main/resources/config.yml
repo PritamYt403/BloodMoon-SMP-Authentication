@@ -1,31 +1,12 @@
-
-# ==================================
-#       BLOODMOON POLICE
-#       Authentication Settings
-# ==================================
-
 auth:
-
-  # Time allowed to login/register
   timeout-seconds: 60
-
-  # Maximum incorrect login attempts
   max-login-attempts: 3
-
+  lockout-seconds: 120
 
 sound:
-
-  # Enable authentication sounds
   enabled: true
-
 
 backup:
-
-  # Backup system settings
   enabled: true
-
-  # Backup interval in hours
   interval-hours: 1
-
-  # Maximum backup files to retain
   max-backups: 20

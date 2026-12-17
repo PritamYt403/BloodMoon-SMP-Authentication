@@ -10,15 +10,18 @@ import org.bukkit.entity.Player;
 
 public final class LoginManager implements CommandExecutor {
 
+    private final BloodMoonPolice plugin;
     private final AuthManager authManager;
     private final BossBarManager bossBarManager;
     private final LoginAttemptManager loginAttemptManager;
 
     public LoginManager(
+            BloodMoonPolice plugin,
             AuthManager authManager,
             BossBarManager bossBarManager,
             LoginAttemptManager loginAttemptManager
     ) {
+        this.plugin = plugin;
         this.authManager = authManager;
         this.bossBarManager = bossBarManager;
         this.loginAttemptManager = loginAttemptManager;
@@ -62,14 +65,7 @@ public final class LoginManager implements CommandExecutor {
 
                 TitleManager.showSuccess(player);
 
-                if (player.isOnline()) {
-                    player.playSound(
-                            player.getLocation(),
-                            Sound.ENTITY_PLAYER_LEVELUP,
-                            1.0f,
-                            1.2f
-                    );
-                }
+                playSuccessSound(player);
             }
 
             case ALREADY_AUTHENTICATED ->
@@ -99,5 +95,22 @@ public final class LoginManager implements CommandExecutor {
         }
 
         return true;
+    }
+
+    private void playSuccessSound(Player player) {
+        if (!plugin.getConfig().getBoolean("sound.enabled", true)) {
+            return;
+        }
+
+        if (!player.isOnline()) {
+            return;
+        }
+
+        player.playSound(
+                player.getLocation(),
+                Sound.ENTITY_PLAYER_LEVELUP,
+                1.0f,
+                1.2f
+        );
     }
 }

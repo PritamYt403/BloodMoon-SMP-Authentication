@@ -1,9 +1,11 @@
+
 package com.bloodmoon.police;
 
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.entity.EntityMountEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerToggleFlightEvent;
 import org.bukkit.event.player.PlayerToggleSneakEvent;
@@ -33,7 +35,6 @@ public final class MovementListener implements Listener {
             return;
         }
 
-        // Block teleportation or movement to another world.
         if (!event.getFrom().getWorld().getUID().equals(
                 event.getTo().getWorld().getUID()
         )) {
@@ -48,6 +49,16 @@ public final class MovementListener implements Listener {
 
         if (positionChanged) {
             event.setTo(event.getFrom());
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onMount(EntityMountEvent event) {
+
+        if (event.getEntity() instanceof Player player
+                && isLocked(player)) {
+
+            event.setCancelled(true);
         }
     }
 

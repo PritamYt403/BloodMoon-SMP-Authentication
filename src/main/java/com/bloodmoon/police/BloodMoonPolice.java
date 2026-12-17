@@ -1,4 +1,3 @@
-
 package com.bloodmoon.police;
 
 import org.bukkit.command.CommandExecutor;
@@ -70,7 +69,8 @@ public final class BloodMoonPolice extends JavaPlugin {
                 new RegisterManager(
                         this,
                         authManager,
-                        bossBarManager
+                        bossBarManager,
+                        loginAttemptManager
                 )
         );
 

@@ -15,34 +15,52 @@ public final class PasswordManager {
     }
 
     public static boolean isValidPassword(String password) {
+
         if (password == null) {
             return false;
         }
 
         int length = password.length();
-        int byteLength = password.getBytes(StandardCharsets.UTF_8).length;
+
+        int byteLength = password.getBytes(
+                StandardCharsets.UTF_8
+        ).length;
 
         return length >= MIN_PASSWORD_LENGTH
                 && byteLength <= MAX_BCRYPT_BYTES;
     }
 
     public static String hashPassword(String password) {
+
         if (!isValidPassword(password)) {
             throw new IllegalArgumentException(
                     "Password must be at least 8 characters and within BCrypt's byte limit."
             );
         }
 
-        return BCrypt.hashpw(password, BCrypt.gensalt(BCRYPT_COST));
+        return BCrypt.hashpw(
+                password,
+                BCrypt.gensalt(BCRYPT_COST)
+        );
     }
 
-    public static boolean verifyPassword(String password, String storedHash) {
-        if (password == null || storedHash == null || storedHash.isBlank()) {
+    public static boolean verifyPassword(
+            String password,
+            String storedHash
+    ) {
+
+        // Apply the same validation rules used during registration.
+        if (!isValidPassword(password)) {
+            return false;
+        }
+
+        if (storedHash == null || storedHash.isBlank()) {
             return false;
         }
 
         try {
             return BCrypt.checkpw(password, storedHash);
+
         } catch (IllegalArgumentException exception) {
             return false;
         }

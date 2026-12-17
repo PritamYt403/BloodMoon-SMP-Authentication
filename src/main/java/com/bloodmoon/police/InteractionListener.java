@@ -1,3 +1,4 @@
+
 package com.bloodmoon.police;
 
 import org.bukkit.entity.Entity;
@@ -16,12 +17,11 @@ import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.inventory.InventoryOpenEvent;
 import org.bukkit.event.player.PlayerDropItemEvent;
+import org.bukkit.event.player.PlayerFishEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerItemConsumeEvent;
-import org.bukkit.event.player.PlayerPickupExperienceEvent;
 import org.bukkit.event.player.PlayerSwapHandItemsEvent;
-import org.bukkit.event.player.PlayerFishEvent;
 
 public final class InteractionListener implements Listener {
 
@@ -96,19 +96,10 @@ public final class InteractionListener implements Listener {
         }
     }
 
-    // Prevent unauthenticated players from picking up dropped items.
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onItemPickup(EntityPickupItemEvent event) {
         if (event.getEntity() instanceof Player player
                 && isLocked(player)) {
-            event.setCancelled(true);
-        }
-    }
-
-    // Prevent unauthenticated players from collecting experience.
-    @EventHandler(priority = EventPriority.HIGHEST)
-    public void onExperiencePickup(PlayerPickupExperienceEvent event) {
-        if (isLocked(event.getPlayer())) {
             event.setCancelled(true);
         }
     }

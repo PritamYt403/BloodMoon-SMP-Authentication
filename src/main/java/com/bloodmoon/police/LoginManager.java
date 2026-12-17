@@ -1,4 +1,3 @@
-
 package com.bloodmoon.police;
 
 import org.bukkit.ChatColor;
@@ -39,6 +38,11 @@ public final class LoginManager implements CommandExecutor {
             return true;
         }
 
+        if (loginAttemptManager.isLockedOut(player.getUniqueId())) {
+            loginAttemptManager.notifyLockedOut(player);
+            return true;
+        }
+
         if (args.length != 1) {
             player.sendMessage(
                     ChatColor.RED + "Usage: /login <password>"
@@ -64,7 +68,6 @@ public final class LoginManager implements CommandExecutor {
                 player.sendMessage("§8§m--------------------------------");
 
                 TitleManager.showSuccess(player);
-
                 playSuccessSound(player);
             }
 
@@ -102,15 +105,13 @@ public final class LoginManager implements CommandExecutor {
             return;
         }
 
-        if (!player.isOnline()) {
-            return;
+        if (player.isOnline()) {
+            player.playSound(
+                    player.getLocation(),
+                    Sound.ENTITY_PLAYER_LEVELUP,
+                    1.0f,
+                    1.2f
+            );
         }
-
-        player.playSound(
-                player.getLocation(),
-                Sound.ENTITY_PLAYER_LEVELUP,
-                1.0f,
-                1.2f
-        );
     }
 }

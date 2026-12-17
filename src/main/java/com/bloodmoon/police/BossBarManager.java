@@ -33,77 +33,50 @@ public final class BossBarManager {
     public void start(Player player, boolean registered) {
         stop(player);
 
+        UUID uuid = player.getUniqueId();
+
         int timeoutSeconds = Math.max(
                 1,
                 plugin.getConfig().getInt("auth.timeout-seconds", 60)
         );
 
+        String action = registered ? "log in" : "register";
+
         BossBar bar = Bukkit.createBossBar(
-                (registered
-                        ? ChatColor.RED + "Please login | "
-                        : ChatColor.GREEN + "Please register | ")
-                        + timeoutSeconds + "s",
-                BarColor.PURPLE,
+                createTitle(timeoutSeconds, action),
+                BarColor.YELLOW,
                 BarStyle.SOLID
         );
 
-        bar.addPlayer(player);
+        bar.setProgress(1.0);
         bar.setVisible(true);
+        bar.addPlayer(player);
 
-        bars.put(player.getUniqueId(), bar);
+        bars.put(uuid, bar);
 
         final int[] remaining = {timeoutSeconds};
+
+        updateBossBar(bar, remaining[0], timeoutSeconds, action);
 
         BukkitTask task = Bukkit.getScheduler().runTaskTimer(
                 plugin,
                 () -> {
-                    if (!player.isOnline()
-                            || authManager.isAuthenticated(player.getUniqueId())) {
+                    if (!player.isOnline()) {
                         stop(player);
                         return;
                     }
 
-                    int seconds = remaining[0];
-
-                    bar.setTitle(
-                            (registered
-                                    ? ChatColor.RED + "Login required"
-                                    : ChatColor.GREEN + "Registration required")
-                                    + ChatColor.GRAY + " | "
-                                    + ChatColor.YELLOW + seconds + "s"
-                    );
-
-                    bar.setProgress(
-                            Math.max(0.0, seconds / (double) timeoutSeconds)
-                    );
-
-                    if (seconds == 10) {
-                        play(
-                                player,
-                                Sound.BLOCK_NOTE_BLOCK_BELL,
-                                1.0f,
-                                1.5f
-                        );
-                    } else if (seconds <= 5 && seconds > 0) {
-                        play(
-                                player,
-                                Sound.BLOCK_NOTE_BLOCK_PLING,
-                                1.0f,
-                                1.8f
-                        );
-                    } else if (seconds > 10) {
-                        play(
-                                player,
-                                Sound.BLOCK_NOTE_BLOCK_PLING,
-                                0.6f,
-                                1.0f
-                        );
+                    if (authManager.isAuthenticated(uuid)) {
+                        stop(player);
+                        return;
                     }
 
-                    if (seconds <= 0) {
+                    remaining[0]--;
+
+                    if (remaining[0] <= 0) {
                         stop(player);
 
-                        play(
+                        playSound(
                                 player,
                                 Sound.BLOCK_ANVIL_LAND,
                                 1.0f,
@@ -118,22 +91,72 @@ public final class BossBarManager {
                         return;
                     }
 
-                    remaining[0]--;
+                    updateBossBar(
+                            bar,
+                            remaining[0],
+                            timeoutSeconds,
+                            action
+                    );
+
+                    if (remaining[0] == 10) {
+                        playSound(
+                                player,
+                                Sound.BLOCK_NOTE_BLOCK_BELL,
+                                1.0f,
+                                1.5f
+                        );
+                    } else if (remaining[0] <= 5) {
+                        playSound(
+                                player,
+                                Sound.BLOCK_NOTE_BLOCK_PLING,
+                                1.0f,
+                                1.8f
+                        );
+                    }
                 },
-                0L,
+                20L,
                 20L
         );
 
-        tasks.put(player.getUniqueId(), task);
+        tasks.put(uuid, task);
     }
 
-    private void play(
+    private String createTitle(int seconds, String action) {
+        return ChatColor.GOLD + "" + ChatColor.BOLD
+                + "BLOODMOON "
+                + ChatColor.WHITE + "➜ "
+                + ChatColor.GRAY + "You have "
+                + ChatColor.YELLOW + ChatColor.BOLD
+                + seconds
+                + ChatColor.GRAY + " seconds left to "
+                + ChatColor.YELLOW + action
+                + ChatColor.GRAY + ".";
+    }
+
+    private void updateBossBar(
+            BossBar bar,
+            int seconds,
+            int totalSeconds,
+            String action
+    ) {
+        bar.setTitle(createTitle(seconds, action));
+
+        double progress = seconds / (double) totalSeconds;
+
+        bar.setProgress(
+                Math.max(0.0, Math.min(1.0, progress))
+        );
+    }
+
+    private void playSound(
             Player player,
             Sound sound,
             float volume,
             float pitch
     ) {
-        if (plugin.getConfig().getBoolean("sound.enabled", true)) {
+        if (player.isOnline()
+                && plugin.getConfig().getBoolean("sound.enabled", true)) {
+
             player.playSound(
                     player.getLocation(),
                     sound,
@@ -144,8 +167,10 @@ public final class BossBarManager {
     }
 
     public void stop(Player player) {
-        UUID uuid = player.getUniqueId();
+        stop(player.getUniqueId());
+    }
 
+    public void stop(UUID uuid) {
         BukkitTask task = tasks.remove(uuid);
 
         if (task != null) {

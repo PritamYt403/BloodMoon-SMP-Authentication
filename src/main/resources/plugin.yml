@@ -27,3 +27,13 @@ commands:
     usage: /changepassword <old> <new>
     aliases:
       - changepass
+
+  authbackup:
+    description: Create a verified authentication database backup
+    usage: /authbackup
+    permission: bloodmoonpolice.admin
+
+permissions:
+  bloodmoonpolice.admin:
+    description: Allows manual authentication database backups
+    default: op

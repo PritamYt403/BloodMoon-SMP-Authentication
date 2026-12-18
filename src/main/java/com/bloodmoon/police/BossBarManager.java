@@ -112,6 +112,15 @@ public final class BossBarManager {
                                 1.0f,
                                 1.8f
                         );
+                    } else {
+                        // A quiet tick keeps the player aware of each
+                        // remaining second without overpowering the warning.
+                        playSound(
+                                player,
+                                Sound.BLOCK_NOTE_BLOCK_PLING,
+                                0.35f,
+                                1.2f
+                        );
                     }
                 },
                 20L,

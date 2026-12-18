@@ -36,6 +36,7 @@ messages:
   not-registered: "&c✖ &fNo account was found. Use &c/register <password> <confirm>&f."
   wrong-password: "&c✖ &fIncorrect password. &7Please check it and try again."
   attempts-remaining: "&c✖ &fIncorrect password. &c{remaining} &7attempt(s) remaining."
+  lockout-active: "&c⚠ &fSecurity lockout active. &7You can retry in &c{seconds}s&7."
   lockout-kick: "&4☠ &cSECURITY LOCKOUT\n&fToo many failed authentication attempts.\n&7Login and registration are disabled for &c{seconds}s&7.\n&8Please reconnect after the timer expires."
   registration-password-mismatch: "&c✖ &fThe passwords do not match. Please enter the same password twice."
   password-too-short: "&c✖ &fYour password must contain at least &c8 characters&f."

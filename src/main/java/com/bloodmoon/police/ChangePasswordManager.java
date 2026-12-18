@@ -52,7 +52,10 @@ public final class ChangePasswordManager implements CommandExecutor {
         long generation =
                 loginAttemptManager.getConnectionGeneration(uuid);
 
-        if (!loginAttemptManager.beginAttempt(uuid)) {
+        UUID requestToken =
+                loginAttemptManager.beginAttempt(uuid);
+
+        if (requestToken == null) {
             player.sendMessage(
                     ChatColor.YELLOW
                             + "Another authentication request is already processing."
@@ -76,7 +79,7 @@ public final class ChangePasswordManager implements CommandExecutor {
             runOnMainThread(() -> {
 
                 if (!isCurrentConnection(player, generation)) {
-                    loginAttemptManager.endAttempt(uuid);
+                    releaseRequest(uuid, requestToken);
                     return;
                 }
 
@@ -91,7 +94,7 @@ public final class ChangePasswordManager implements CommandExecutor {
                                     + "Password change failed due to an internal error."
                     );
 
-                    loginAttemptManager.endAttempt(uuid);
+                    releaseRequest(uuid, requestToken);
                     return;
                 }
 
@@ -154,12 +157,19 @@ public final class ChangePasswordManager implements CommandExecutor {
                     }
 
                 } finally {
-                    loginAttemptManager.endAttempt(uuid);
+                    releaseRequest(uuid, requestToken);
                 }
             });
         });
 
         return true;
+    }
+
+    private void releaseRequest(
+            UUID uuid,
+            UUID requestToken
+    ) {
+        loginAttemptManager.endAttempt(uuid, requestToken);
     }
 
     private boolean isCurrentConnection(

@@ -179,7 +179,7 @@ public final class LoginManager implements CommandExecutor {
                 TitleManager.showSuccess(player);
                 playSuccessSound(player);
 
-                loginAttemptManager.resetAsync(uuid)
+                loginAttemptManager.resetAsync(uuid, generation)
                         .whenComplete((cleared, error) -> {
 
                             if (error != null
@@ -210,7 +210,7 @@ public final class LoginManager implements CommandExecutor {
                                 + "Incorrect password. Checking attempts..."
                 );
 
-                loginAttemptManager.recordFailureAsync(uuid)
+                loginAttemptManager.recordFailureAsync(uuid, generation)
                         .whenComplete((failureResult, error) -> {
 
                             runOnMainThread(() -> {

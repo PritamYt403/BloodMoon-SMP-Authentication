@@ -130,7 +130,7 @@ public final class LoginManager implements CommandExecutor {
                                                     );
                                                     player.kickPlayer(
                                                             ChatColor.RED
-                                                                    + "Authentication temporarily unavailable.\\n"
+                                                                    + "Authentication temporarily unavailable.\n"
                                                                     + ChatColor.YELLOW
                                                                     + "Please contact an administrator."
                                                     );
@@ -290,7 +290,7 @@ public final class LoginManager implements CommandExecutor {
 
             case LOCKED -> player.kickPlayer(
                     ChatColor.RED
-                            + "Too many incorrect attempts!\\n"
+                            + "Too many incorrect attempts!\n"
                             + ChatColor.YELLOW
                             + "Login and registration are locked for "
                             + failureResult.lockoutSeconds()
@@ -299,7 +299,7 @@ public final class LoginManager implements CommandExecutor {
 
             case UNAVAILABLE -> player.kickPlayer(
                     ChatColor.RED
-                            + "Authentication temporarily unavailable.\\n"
+                            + "Authentication temporarily unavailable.\n"
                             + ChatColor.YELLOW
                             + "Please contact an administrator."
             );

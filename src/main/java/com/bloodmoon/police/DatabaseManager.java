@@ -536,11 +536,39 @@ public final class DatabaseManager implements AutoCloseable {
             return;
         }
 
-        try (Statement statement = connection.createStatement()) {
-            statement.execute("PRAGMA wal_checkpoint(TRUNCATE)");
+        SQLException closeFailure = null;
+
+        // A failed or busy WAL checkpoint must never prevent the JDBC
+        // connection from being closed during plugin shutdown.
+        try (Statement statement = connection.createStatement();
+             ResultSet result = statement.executeQuery(
+                     "PRAGMA wal_checkpoint(TRUNCATE)"
+             )) {
+
+            if (result.next() && result.getInt(1) != 0) {
+                closeFailure = new SQLException(
+                        "WAL checkpoint was busy; the connection will still be closed."
+                );
+            }
+
+        } catch (SQLException checkpointException) {
+            closeFailure = checkpointException;
         }
 
-        connection.close();
+        try {
+            connection.close();
+
+        } catch (SQLException connectionException) {
+            if (closeFailure == null) {
+                closeFailure = connectionException;
+            } else {
+                closeFailure.addSuppressed(connectionException);
+            }
+        }
+
+        if (closeFailure != null) {
+            throw closeFailure;
+        }
 
         plugin.getLogger().info(
                 "Authentication database closed safely."

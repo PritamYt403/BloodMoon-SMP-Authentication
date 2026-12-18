@@ -209,8 +209,6 @@ public final class LoginAttemptManager {
                             + exception.getMessage()
             );
 
-            // The expiry has passed, so the old attempt count
-            // must not affect the player's next login session.
             lockouts.remove(uuid, expiry);
             attempts.remove(uuid);
 
@@ -290,37 +288,35 @@ public final class LoginAttemptManager {
             UUID uuid,
             long generation
     ) {
+
+        synchronized (stateLock) {
+
+            if (!isCurrentConnection(uuid, generation)) {
+                return CompletableFuture.completedFuture(true);
+            }
+
+            // Reset memory immediately after successful login.
+            attempts.remove(uuid);
+            lockouts.remove(uuid);
+        }
+
+        // Persistent cleanup runs separately and does not depend
+        // on the player remaining connected.
         return CompletableFuture.supplyAsync(() -> {
 
-            synchronized (stateLock) {
+            try {
+                database.deleteLockout(uuid);
+                return true;
 
-                if (!isCurrentConnection(uuid, generation)) {
-                    return true;
-                }
+            } catch (SQLException exception) {
 
-                try {
-                    database.deleteLockout(uuid);
+                plugin.getLogger().severe(
+                        "Could not clear login lockout from database for "
+                                + uuid + ": "
+                                + exception.getMessage()
+                );
 
-                    attempts.remove(uuid);
-                    lockouts.remove(uuid);
-
-                    return true;
-
-                } catch (SQLException exception) {
-
-                    // Always clear the in-memory attempt count after
-                    // a successful login, even if DB cleanup fails.
-                    attempts.remove(uuid);
-                    lockouts.remove(uuid);
-
-                    plugin.getLogger().severe(
-                            "Could not clear login lockout from database for "
-                                    + uuid + ": "
-                                    + exception.getMessage()
-                    );
-
-                    return false;
-                }
+                return false;
             }
         });
     }

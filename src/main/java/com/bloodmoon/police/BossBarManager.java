@@ -84,9 +84,7 @@ public final class BossBarManager {
                         );
 
                         player.kickPlayer(
-                                ChatColor.RED + "Authentication timeout!\n"
-                                        + ChatColor.GRAY
-                                        + "Please join again and authenticate."
+                                plugin.getMessageManager().get("messages.timeout-kick")
                         );
                         return;
                     }

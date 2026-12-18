@@ -1,82 +1,146 @@
-# BloodMoon Auth Guard - Premium message configuration
-# Premium palette: &8 dark charcoal, &6 gold, &e yellow, &f white, &7 gray, &c error red.
-# Minecraft-compatible symbols are used for broad font support.
-prefix: "&8[&6☠ &e&lʙʟᴏᴏᴅᴍᴏᴏɴ &8┃ &6&lᴀᴜᴛʜ ɢᴜᴀʀᴅ&8]"
+# ==========================================================
+# BLOODMOON AUTH GUARD
+# PREMIUM BLOOD RED CONFIGURATION
+# ==========================================================
+#
+# Theme: Blood Red | Ice White | Dark Charcoal
+# Plugin: BloodMoon Auth Guard
+# Server: BloodMoon SMP
+#
+# ==========================================================
 
+# ----------------------------------------------------------
+# PREMIUM GRADIENT PREFIX
+# ----------------------------------------------------------
+# Hex colours use the &#RRGGBB format supported by MessageManager.
+prefix: "&8[&#8B0000&l☠ &#A00000&lʙ&#B40000&lʟ&#C90000&lᴏ&#DC0808&lᴏ&#EC1010&lᴅ&#F02020&lᴍ&#F03030&lᴏ&#E82020&lᴏ&#D81010&lɴ &8┃ &#C90000&lᴀ&#D81010&lᴜ&#E82020&lᴛ&#F03030&lʜ &8ɢ&#E82020&lᴜ&#D81010&lᴀ&#C90000&lʀ&#B40000&lᴅ&8]"
+
+# ----------------------------------------------------------
+# AUTHENTICATION MESSAGES
+# ----------------------------------------------------------
 messages:
-  login-join: "&6➜ &fLogin required. &7You have &e&l{seconds}s &7to authenticate. &e/login <password>"
-  register-join: "&6➜ &fRegistration required. &7You have &e&l{seconds}s &7to create your account. &e/register <password> <confirm>"
-  player-only: "&c✖ &fThis command can only be used in-game."
-  usage-login: "&c⚔ &fUsage: &c/login <password>"
-  usage-register: "&c⚔ &fUsage: &c/register <password> <confirm>"
-  usage-change-password: "&c⚔ &fUsage: &c/changepassword <old> <new>"
-  request-processing: "&e⌛ &fAn authentication request is already processing. Please wait."
-  checking-password: "&6◆ &fVerifying your credentials..."
-  checking-registration: "&6◆ &fPreparing your account registration..."
-  changing-password: "&7◆ &fUpdating your account security..."
-  unavailable: "&c⚠ &fAuthentication service is temporarily unavailable. Please try again shortly."
-  internal-login-error: "&c✖ &fLogin could not be completed due to an internal error."
-  internal-register-error: "&c✖ &fRegistration could not be completed due to an internal error."
-  internal-password-error: "&c✖ &fPassword update could not be completed due to an internal error."
-  login-success:
-    - "&8&m                                                  "
-    - "&6&l✔ LOGIN SUCCESSFUL"
-    - "&fWelcome back, &e{player}&f."
-    - "&7Your identity has been verified. Enjoy your adventure."
-    - "&8&m                                                  "
-  register-success:
-    - "&8&m                                                  "
-    - "&6&l✦ REGISTRATION SUCCESSFUL"
-    - "&fWelcome, &e{player}&f."
-    - "&7Your account has been secured successfully."
-    - "&8&m                                                  "
-  already-logged-in: "&e✔ &fYou are already authenticated."
-  not-registered: "&c✖ &fNo account was found. Use &c/register <password> <confirm>&f."
-  wrong-password: "&c✖ &fIncorrect password. &7Please check it and try again."
-  attempts-remaining: "&c✖ &fIncorrect password. &c{remaining} &7attempt(s) remaining."
-  lockout-active: "&c⚠ &fSecurity lockout active. &7You can retry in &c{seconds}s&7."
-  lockout-kick: "&4☠ &cSECURITY LOCKOUT\n&fToo many failed authentication attempts.\n&7Login and registration are disabled for &c{seconds}s&7.\n&8Please reconnect after the timer expires."
-  registration-password-mismatch: "&c✖ &fThe passwords do not match. Please enter the same password twice."
-  password-too-short: "&c✖ &fYour password must contain at least &c8 characters&f."
-  already-registered: "&e◆ &fAn account already exists. Use &c/login <password>&f."
-  already-authenticated: "&e✔ &fYou are already authenticated."
-  database-error: "&c⚠ &fA database error occurred. Please contact a server administrator."
-  login-failed: "&c✖ &fLogin could not be completed. Please try again."
-  registration-failed: "&c✖ &fRegistration could not be completed. Please try again."
-  chat-blocked: "&c⚠ &fAuthenticate first to use server chat."
-  timeout-kick: "&4☠ &cAUTHENTICATION EXPIRED\n&fYour authentication time has expired.\n&7Rejoin and complete verification to enter BloodMoon SMP."
-  join-database-error: "&c⚠ &fAuthentication storage is unavailable. Please try again later."
-  password-changed:
-    - "&8&m                                                  "
-    - "&c&l✔ SECURITY CREDENTIALS UPDATED"
-    - "&7Your new password is now active."
-    - "&8Keep it private and never share it with anyone."
-    - "&8&m                                                  "
-  password-change-not-authenticated: "&c✖ &fPlease login before changing your password."
-  old-password-wrong: "&c✖ &fThe current password is incorrect."
-  new-password-invalid: "&c✖ &fThe new password must contain at least &c8 characters&f."
-  same-password: "&e◆ &fChoose a new password different from your current one."
-  account-not-found: "&c✖ &fNo registered account was found."
-  password-update-failed: "&c⚠ &fPassword update failed. Your existing password remains unchanged."
-  password-change-failed: "&c✖ &fPassword change could not be completed."
 
+  # Join prompts
+  login-join: "&c⚔ &fAuthentication required. &7You have &c&l{seconds}s &7to log in. &8» &c/login"
+  register-join: "&c✦ &fAccount registration required. &7You have &c&l{seconds}s &7to register. &8» &c/register"
+
+  # Command usage
+  player-only: "&c✖ &fThis command is available to players only."
+  usage-login: "&c✖ &fCorrect usage: &c/login <password>"
+  usage-register: "&c✖ &fCorrect usage: &c/register <password> <confirm>"
+  usage-change-password: "&c✖ &fCorrect usage: &c/changepassword <old> <new>"
+
+  # Authentication process
+  request-processing: "&8⌛ &fYour previous request is still processing. &7Please wait..."
+  checking-password: "&c◆ &fVerifying your credentials. &7Please wait..."
+  checking-registration: "&c◆ &fPreparing your account registration. &7Please wait..."
+  changing-password: "&c◆ &fUpdating your account security. &7Please wait..."
+
+  # System errors
+  unavailable: "&c⚠ &fAuthentication services are temporarily unavailable. &7Please try again shortly."
+  internal-login-error: "&c✖ &fAn unexpected error occurred while processing your login."
+  internal-register-error: "&c✖ &fAn unexpected error occurred while creating your account."
+  internal-password-error: "&c✖ &fAn unexpected error occurred while updating your password."
+  database-error: "&c⚠ &fA database operation could not be completed. &7Please contact an administrator."
+  join-database-error: "&c⚠ &fAccount verification is temporarily unavailable. &7Please try again later."
+
+  # Login success - CHAT ONLY
+  login-success:
+    - "&8&m                                                    "
+    - "&c&l✔ LOGIN SUCCESSFUL"
+    - "&fWelcome back, &c&l{player}&f."
+    - "&7Your identity has been verified successfully."
+    - "&7Enjoy your adventure on &c&lBloodMoon SMP&7!"
+    - "&8&m                                                    "
+
+  # Registration success - CHAT ONLY
+  register-success:
+    - "&8&m                                                    "
+    - "&c&l✦ REGISTRATION COMPLETE"
+    - "&fWelcome to BloodMoon SMP, &c&l{player}&f."
+    - "&7Your account has been created and secured."
+    - "&7Enjoy your journey with us!"
+    - "&8&m                                                    "
+
+  # Account status
+  already-logged-in: "&c✔ &fYou are already authenticated."
+  already-authenticated: "&c✔ &fYour account is already verified."
+  not-registered: "&c✖ &fNo account is associated with your profile. &7Use &c/register <password> <confirm>&7."
+  already-registered: "&c◆ &fAn account already exists. &7Use &c/login <password>&7."
+
+  # Login failures
+  wrong-password: "&c✖ &fIncorrect password. &7Please verify your credentials and try again."
+  attempts-remaining: "&c✖ &fIncorrect password. &7Remaining attempts: &c&l{remaining}"
+  login-failed: "&c✖ &fYour login attempt could not be completed. &7Please try again."
+  registration-failed: "&c✖ &fAccount registration could not be completed. &7Please try again."
+
+  # Security lockout
+  lockout-active: "&c⚠ &fSecurity lockout is active. &7Try again in &c&l{seconds}s&7."
+  lockout-kick: "&4&l☠ SECURITY LOCKOUT\n&cToo many unsuccessful authentication attempts.\n&fLogin and registration are temporarily disabled.\n&7Access will be restored in &c{seconds}s&7.\n&8Please reconnect after the restriction expires."
+
+  # Registration validation
+  registration-password-mismatch: "&c✖ &fPassword confirmation does not match. &7Please enter matching passwords."
+  password-too-short: "&c✖ &fYour password must contain at least &c&l8 characters&f."
+
+  # Chat restriction
+  chat-blocked: "&c⚠ &fAuthentication required. &7Log in or register before using server chat."
+
+  # Authentication timeout
+  timeout-kick: "&4&l☠ AUTHENTICATION EXPIRED\n&cYour authentication session has expired.\n&fYou must authenticate before entering the server.\n&7Reconnect to &c&lBloodMoon SMP &7to try again."
+
+  # Password management
+  password-changed:
+    - "&8&m                                                    "
+    - "&c&l✔ PASSWORD UPDATED"
+    - "&fYour account password has been changed successfully."
+    - "&7Your new credentials are now active."
+    - "&c⚠ &7Keep your password private and secure."
+    - "&8&m                                                    "
+  password-change-not-authenticated: "&c✖ &fYou must log in before changing your password."
+  old-password-wrong: "&c✖ &fThe current password you entered is incorrect."
+  new-password-invalid: "&c✖ &fYour new password must contain at least &c&l8 characters&f."
+  same-password: "&c◆ &fYour new password must be different from your current password."
+  account-not-found: "&c✖ &fNo registered account could be found."
+  password-update-failed: "&c⚠ &fPassword update failed. &7Your existing password remains unchanged."
+  password-change-failed: "&c✖ &fUnable to complete the password change. &7Please try again."
+
+  # Lockout status (available for future notification use)
+  lockout-notice: "&c⚠ &fYour account is temporarily restricted. &7Please wait &c{seconds}s&7."
+
+# ----------------------------------------------------------
+# LOGIN & REGISTRATION TITLES
+# ----------------------------------------------------------
+# Successful login and registration use chat only.
+# No success title or subtitle.
 titles:
   login:
-    title: "&6&l☠ BLOODMOON SMP ☠"
-    subtitle: "&e&l⚔ LOGIN REQUIRED &8» &fUse &e/login"
-    fade-in: 10
-    stay: 80
-    fade-out: 10
-  register:
-    title: "&6&l☠ BLOODMOON SMP ☠"
-    subtitle: "&e&l✦ ACCOUNT REGISTRATION &8» &fUse &e/register"
+    title: "&4&l☠ BLOODMOON SMP ☠"
+    subtitle: "&c&l⚔ LOGIN REQUIRED &8┃ &fUse &c/login"
     fade-in: 10
     stay: 80
     fade-out: 10
 
+  register:
+    title: "&4&l☠ BLOODMOON SMP ☠"
+    subtitle: "&c&l✦ ACCOUNT REGISTRATION &8┃ &fUse &c/register"
+    fade-in: 10
+    stay: 80
+    fade-out: 10
+
+# ----------------------------------------------------------
+# AUTHENTICATION BOSSBAR
+# ----------------------------------------------------------
 bossbar:
-  color: YELLOW
+  # Available: PINK, BLUE, RED, GREEN, YELLOW, PURPLE, WHITE
+  color: RED
+
+  # Available: SOLID, SEGMENTED_6, SEGMENTED_10, SEGMENTED_12, SEGMENTED_20
   style: SOLID
+
   titles:
-    login: "&6☠ &e&lBLOODMOON &8┃ &fLogin within &e&l{seconds}s"
-    register: "&6✦ &e&lBLOODMOON &8┃ &fRegister within &e&l{seconds}s"
+    login: "&4☠ &c&lBLOODMOON &8┃ &fLogin within &c&l{seconds}s"
+    register: "&4✦ &c&lBLOODMOON &8┃ &fRegister within &c&l{seconds}s"
+
+# ==========================================================
+# END OF CONFIGURATION
+# ==========================================================

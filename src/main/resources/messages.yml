@@ -1,18 +1,18 @@
 # BloodMoon Auth Guard - Premium message configuration
-# Colour codes: &4 dark red, &c blood red, &f white, &7 grey, &l bold, &m strikethrough
+# Premium palette: &8 dark charcoal, &6 gold, &e yellow, &f white, &7 gray, &c error red.
 # Minecraft-compatible symbols are used for broad font support.
-prefix: "&8[&4☠ &cʙʟᴏᴏᴅᴍᴏᴏɴ &8┃ &cᴀᴜᴛʜ ɢᴜᴀʀᴅ&8]"
+prefix: "&8[&6☠ &e&lʙʟᴏᴏᴅᴍᴏᴏɴ &8┃ &6&lᴀᴜᴛʜ ɢᴜᴀʀᴅ&8]"
 
 messages:
-  login-join: "&c⚔ &fLogin required. &7You have &c{seconds}s&7 to authenticate. Use &c/login <password>&7."
-  register-join: "&c✦ &fRegistration required. &7You have &c{seconds}s&7 to secure your account. Use &c/register <password> <confirm>&7."
+  login-join: "&6➜ &fLogin required. &7You have &e&l{seconds}s &7to authenticate. &e/login <password>"
+  register-join: "&6➜ &fRegistration required. &7You have &e&l{seconds}s &7to create your account. &e/register <password> <confirm>"
   player-only: "&c✖ &fThis command can only be used in-game."
   usage-login: "&c⚔ &fUsage: &c/login <password>"
   usage-register: "&c⚔ &fUsage: &c/register <password> <confirm>"
   usage-change-password: "&c⚔ &fUsage: &c/changepassword <old> <new>"
   request-processing: "&e⌛ &fAn authentication request is already processing. Please wait."
-  checking-password: "&7◆ &fVerifying your credentials..."
-  checking-registration: "&7◆ &fPreparing your account registration..."
+  checking-password: "&6◆ &fVerifying your credentials..."
+  checking-registration: "&6◆ &fPreparing your account registration..."
   changing-password: "&7◆ &fUpdating your account security..."
   unavailable: "&c⚠ &fAuthentication service is temporarily unavailable. Please try again shortly."
   internal-login-error: "&c✖ &fLogin could not be completed due to an internal error."
@@ -83,8 +83,8 @@ titles:
     fade-out: 10
 
 bossbar:
-  color: RED
+  color: YELLOW
   style: SOLID
   titles:
-    login: "&4☠ &cʙʟᴏᴏᴅᴍᴏᴏɴ &8┃ &fLogin within &c{seconds}s"
-    register: "&4☠ &cʙʟᴏᴏᴅᴍᴏᴏɴ &8┃ &fRegister within &c{seconds}s"
+    login: "&6☠ &e&lBLOODMOON &8┃ &fLogin within &e&l{seconds}s"
+    register: "&6✦ &e&lBLOODMOON &8┃ &fRegister within &e&l{seconds}s"

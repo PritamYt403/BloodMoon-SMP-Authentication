@@ -68,16 +68,10 @@ titles:
     stay: 80
     fade-out: 10
   register:
-    title: "&4&l☠ BLOODMOON SMP ☠"
+    title: "&6&l☠ BLOODMOON SMP ☠"
     subtitle: "&e&l✦ ACCOUNT REGISTRATION &8» &fUse &e/register"
     fade-in: 10
     stay: 80
-    fade-out: 10
-  success:
-    title: "&c&l✔ AUTHENTICATION COMPLETE"
-    subtitle: "&fWelcome to &4&lBloodMoon SMP"
-    fade-in: 10
-    stay: 50
     fade-out: 10
 
 bossbar:

@@ -195,6 +195,17 @@ public final class RegisterManager implements CommandExecutor {
 
                 TitleManager.showSuccess(player);
                 playSuccessSound(player);
+
+                // A successful registration starts with a clean login-attempt state.
+                loginAttemptManager.resetAsync(uuid, generation)
+                        .whenComplete((cleared, error) -> {
+                            if (error != null || !Boolean.TRUE.equals(cleared)) {
+                                plugin.getLogger().severe(
+                                        "Could not fully clear login lockout after registration for "
+                                                + uuid
+                                );
+                            }
+                        });
             }
 
             case INVALID_PASSWORD ->

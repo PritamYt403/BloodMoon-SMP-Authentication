@@ -164,7 +164,15 @@ public final class BloodMoonPolice extends JavaPlugin {
         }
 
         if (loginAttemptManager != null) {
-            loginAttemptManager.clearAll();
+            try {
+                loginAttemptManager.shutdownAndAwait();
+            } catch (RuntimeException exception) {
+                getLogger().severe(
+                        "Could not drain login lockout operations: "
+                                + exception.getMessage()
+                );
+                exception.printStackTrace();
+            }
         }
 
         if (sessions != null) {

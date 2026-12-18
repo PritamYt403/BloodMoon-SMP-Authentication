@@ -16,11 +16,13 @@ public final class BloodMoonPolice extends JavaPlugin {
     private BossBarManager bossBarManager;
     private LoginAttemptManager loginAttemptManager;
     private BackupManager backupManager;
+    private MessageManager messageManager;
 
     @Override
     public void onEnable() {
 
         saveDefaultConfig();
+        messageManager = new MessageManager(this);
 
         try {
             database = new DatabaseManager(this);
@@ -194,6 +196,10 @@ public final class BloodMoonPolice extends JavaPlugin {
                 exception.printStackTrace();
             }
         }
+    }
+
+    public MessageManager getMessageManager() {
+        return messageManager;
     }
 
     public DatabaseManager getDatabaseManager() {

@@ -53,9 +53,6 @@ public final class LoginManager implements CommandExecutor {
 
         long generation =
                 loginAttemptManager.getConnectionGeneration(uuid);
-        long attemptStateVersion =
-                loginAttemptManager.getAttemptStateVersion(uuid);
-
         UUID requestToken =
                 loginAttemptManager.beginAttempt(uuid);
 
@@ -108,6 +105,9 @@ public final class LoginManager implements CommandExecutor {
                             return;
                         }
 
+                        long attemptStateVersion =
+                                loginAttemptManager.beginPasswordCheck(uuid);
+
                         authManager.loginAsync(uuid, password)
                                 .whenComplete((result, error) -> {
 
@@ -117,6 +117,7 @@ public final class LoginManager implements CommandExecutor {
                                                 uuid,
                                                 attemptStateVersion
                                         ).whenComplete((failureResult, failureError) -> {
+                                            loginAttemptManager.finishPasswordCheck(uuid);
                                             runOnMainThread(() -> {
                                                 if (!isCurrentConnection(player, generation)) {
                                                     releaseRequest(uuid, requestToken);
@@ -156,11 +157,13 @@ public final class LoginManager implements CommandExecutor {
 
                                     runOnMainThread(() -> {
                                         if (!isCurrentConnection(player, generation)) {
+                                            loginAttemptManager.finishPasswordCheck(uuid);
                                             releaseRequest(uuid, requestToken);
                                             return;
                                         }
 
                                         if (error != null || result == null) {
+                                            loginAttemptManager.finishPasswordCheck(uuid);
                                             plugin.getLogger().severe(
                                                     "Unexpected asynchronous login failure for "
                                                             + uuid + ": " + error
@@ -180,6 +183,7 @@ public final class LoginManager implements CommandExecutor {
                                                 requestToken,
                                                 result
                                         );
+                                        loginAttemptManager.finishPasswordCheck(uuid);
                                     });
                                 });
                     });

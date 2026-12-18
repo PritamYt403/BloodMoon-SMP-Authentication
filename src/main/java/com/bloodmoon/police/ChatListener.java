@@ -6,15 +6,14 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.AsyncPlayerChatEvent;
-import org.bukkit.plugin.java.JavaPlugin;
 
 public final class ChatListener implements Listener {
 
-    private final JavaPlugin plugin;
+    private final BloodMoonPolice plugin;
     private final AuthManager authManager;
 
     public ChatListener(
-            JavaPlugin plugin,
+            BloodMoonPolice plugin,
             AuthManager authManager
     ) {
         this.plugin = plugin;
@@ -36,7 +35,7 @@ public final class ChatListener implements Listener {
             if (player.isOnline()
                     && !authManager.isAuthenticated(player.getUniqueId())) {
                 player.sendMessage(
-                        "§c[BLOODMOON] §fPlease login or register first."
+                        plugin.getMessageManager().get("messages.chat-blocked")
                 );
             }
         });

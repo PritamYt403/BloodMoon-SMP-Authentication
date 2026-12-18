@@ -163,7 +163,6 @@ public final class RegisterManager implements CommandExecutor {
                 plugin.getMessageManager().sendLines(player, "messages.register-success",
                         "player", player.getName());
 
-                TitleManager.showSuccess(player);
                 playSuccessSound(player);
 
                 // A successful registration starts with a clean login-attempt state.

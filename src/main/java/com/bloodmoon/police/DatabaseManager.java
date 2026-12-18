@@ -499,6 +499,22 @@ public final class DatabaseManager implements AutoCloseable {
         }
     }
 
+    public synchronized int deleteExpiredLockouts(long now)
+            throws SQLException {
+
+        String sql = """
+                DELETE FROM auth_lockouts
+                WHERE expires_at <= ?
+                """;
+
+        try (PreparedStatement statement =
+                     connection.prepareStatement(sql)) {
+
+            statement.setLong(1, now);
+            return statement.executeUpdate();
+        }
+    }
+
     public synchronized void createBackup(Path destination)
             throws SQLException {
 

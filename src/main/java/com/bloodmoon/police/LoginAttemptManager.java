@@ -10,6 +10,8 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
+import org.bukkit.Bukkit;
+import org.bukkit.scheduler.BukkitTask;
 import java.util.function.Supplier;
 
 public final class LoginAttemptManager {
@@ -36,8 +38,16 @@ public final class LoginAttemptManager {
     private final BloodMoonPolice plugin;
     private final DatabaseManager database;
 
+    private static final long ATTEMPT_STATE_TTL_MILLIS =
+            24L * 60L * 60L * 1000L;
+
     private final Map<UUID, Integer> attempts =
             new ConcurrentHashMap<>();
+
+    private final Map<UUID, Long> lastFailureAt =
+            new ConcurrentHashMap<>();
+
+    private BukkitTask cleanupTask;
 
     // Invalidates delayed password results after a successful authentication.
     private final Map<UUID, Long> attemptStateVersions =
@@ -72,6 +82,64 @@ public final class LoginAttemptManager {
     ) {
         this.plugin = plugin;
         this.database = database;
+    }
+
+    public synchronized void startCleanup() {
+        if (cleanupTask != null) {
+            return;
+        }
+
+        cleanupTask = Bukkit.getScheduler().runTaskTimerAsynchronously(
+                plugin,
+                this::cleanupExpiredState,
+                1200L,
+                72000L
+        );
+    }
+
+    private void cleanupExpiredState() {
+        long now = System.currentTimeMillis();
+        long cutoff = now - ATTEMPT_STATE_TTL_MILLIS;
+
+        synchronized (stateLock) {
+            for (Map.Entry<UUID, Long> entry : lastFailureAt.entrySet()) {
+                UUID uuid = entry.getKey();
+                long lastFailure = entry.getValue();
+
+                if (lastFailure < cutoff
+                        && pendingPasswordChecks.getOrDefault(uuid, 0) == 0
+                        && !lockouts.containsKey(uuid)) {
+
+                    lastFailureAt.remove(uuid, lastFailure);
+                    attempts.remove(uuid);
+                    attemptStateVersions.remove(uuid);
+                }
+            }
+
+            for (Map.Entry<UUID, Long> entry : lockouts.entrySet()) {
+                UUID uuid = entry.getKey();
+                long expiry = entry.getValue();
+
+                if (expiry <= now) {
+                    lockouts.remove(uuid, expiry);
+                    attempts.remove(uuid);
+                    lastFailureAt.remove(uuid);
+
+                    if (pendingPasswordChecks.getOrDefault(uuid, 0) == 0) {
+                        attemptStateVersions.remove(uuid);
+                    }
+                }
+            }
+        }
+
+        try {
+            database.deleteExpiredLockouts(now);
+        } catch (SQLException exception) {
+            plugin.getLogger().warning(
+                    "Could not clean expired database lockouts: "
+                            + exception.getMessage()
+            );
+        }
     }
 
     public long startConnection(UUID uuid) {
@@ -242,6 +310,7 @@ public final class LoginAttemptManager {
                     }
 
                     attempts.remove(uuid);
+                    lastFailureAt.remove(uuid);
 
                     return LockoutStatus.NOT_LOCKED;
                 }
@@ -292,6 +361,7 @@ public final class LoginAttemptManager {
 
         lockouts.remove(uuid, expiry);
         attempts.remove(uuid);
+        lastFailureAt.remove(uuid);
 
         return LockoutStatus.NOT_LOCKED;
     }
@@ -318,6 +388,8 @@ public final class LoginAttemptManager {
                             (previous == null ? 0 : previous) + 1
                     )
             );
+
+            lastFailureAt.put(uuid, System.currentTimeMillis());
 
             if (current < maximum) {
                 return new FailureResult(
@@ -382,6 +454,7 @@ public final class LoginAttemptManager {
                 }
 
                 attempts.remove(uuid);
+                lastFailureAt.remove(uuid);
                 lockouts.remove(uuid);
             }
 
@@ -472,7 +545,13 @@ public final class LoginAttemptManager {
 
     public void clearAll() {
         synchronized (stateLock) {
+            if (cleanupTask != null) {
+                cleanupTask.cancel();
+                cleanupTask = null;
+            }
+
             attempts.clear();
+            lastFailureAt.clear();
             attemptStateVersions.clear();
             pendingPasswordChecks.clear();
             lockouts.clear();

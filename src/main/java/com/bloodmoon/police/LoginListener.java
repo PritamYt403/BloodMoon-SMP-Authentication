@@ -187,6 +187,10 @@ public final class LoginListener implements Listener {
 
         loginAttemptManager.invalidateConnection(uuid);
 
+        // Release the old request without allowing its callback
+        // to remove a newer request's token.
+        loginAttemptManager.cancelAttempt(uuid);
+
         authManager.logout(uuid);
         bossBarManager.stop(uuid);
     }

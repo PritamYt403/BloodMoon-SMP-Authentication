@@ -38,22 +38,17 @@ public final class RegisterManager implements CommandExecutor {
             String[] args
     ) {
         if (!(sender instanceof Player player)) {
-            sender.sendMessage("Players only.");
+            plugin.getMessageManager().send(sender, "messages.player-only");
             return true;
         }
 
         if (args.length != 2) {
-            player.sendMessage(
-                    ChatColor.RED
-                            + "Usage: /register <password> <confirm>"
-            );
+            plugin.getMessageManager().send(player, "messages.usage-register");
             return true;
         }
 
         if (!args[0].equals(args[1])) {
-            player.sendMessage(
-                    ChatColor.RED + "Passwords do not match."
-            );
+            plugin.getMessageManager().send(player, "messages.registration-password-mismatch");
             return true;
         }
 
@@ -66,19 +61,14 @@ public final class RegisterManager implements CommandExecutor {
                 loginAttemptManager.beginAttempt(uuid);
 
         if (requestToken == null) {
-            player.sendMessage(
-                    ChatColor.YELLOW
-                            + "An authentication request is already processing."
-            );
+            plugin.getMessageManager().send(player, "messages.request-processing");
             return true;
         }
 
         String username = player.getName();
         String password = args[0];
 
-        player.sendMessage(
-                ChatColor.YELLOW + "Checking registration..."
-        );
+        plugin.getMessageManager().send(player, "messages.checking-registration");
 
         loginAttemptManager.checkLockoutAsync(uuid)
                 .whenComplete((lockoutStatus, lockoutError) -> {
@@ -96,10 +86,7 @@ public final class RegisterManager implements CommandExecutor {
                                             + uuid + ": " + lockoutError
                             );
 
-                            player.sendMessage(
-                                    ChatColor.RED
-                                            + "Authentication is temporarily unavailable."
-                            );
+                            plugin.getMessageManager().send(player, "messages.unavailable");
 
                             releaseRequest(uuid, requestToken);
                             return;
@@ -134,10 +121,7 @@ public final class RegisterManager implements CommandExecutor {
                                                     + uuid + ": " + error
                                     );
 
-                                    player.sendMessage(
-                                            ChatColor.RED
-                                                    + "Registration failed due to an internal error."
-                                    );
+                                    plugin.getMessageManager().send(player, "messages.internal-register-error");
 
                                     releaseRequest(uuid, requestToken);
                                     return;
@@ -176,22 +160,8 @@ public final class RegisterManager implements CommandExecutor {
                 authManager.authenticate(uuid);
                 bossBarManager.stop(player);
 
-                player.sendMessage(
-                        "§8§m--------------------------------"
-                );
-                player.sendMessage("§6§l BLOODMOON SMP");
-                player.sendMessage(
-                        "§a✔ Registration Successful!"
-                );
-                player.sendMessage(
-                        "§7Your account has been created."
-                );
-                player.sendMessage(
-                        "§7Enjoy playing on BloodMoon SMP!"
-                );
-                player.sendMessage(
-                        "§8§m--------------------------------"
-                );
+                plugin.getMessageManager().sendLines(player, "messages.register-success",
+                        "player", player.getName());
 
                 TitleManager.showSuccess(player);
                 playSuccessSound(player);
@@ -209,33 +179,19 @@ public final class RegisterManager implements CommandExecutor {
             }
 
             case INVALID_PASSWORD ->
-                    player.sendMessage(
-                            ChatColor.RED
-                                    + "Password must be at least 8 characters."
-                    );
+                    plugin.getMessageManager().send(player, "messages.password-too-short");
 
             case ALREADY_REGISTERED ->
-                    player.sendMessage(
-                            ChatColor.RED
-                                    + "You already have an account. Use /login."
-                    );
+                    plugin.getMessageManager().send(player, "messages.already-registered");
 
             case ALREADY_AUTHENTICATED ->
-                    player.sendMessage(
-                            ChatColor.YELLOW
-                                    + "You are already authenticated."
-                    );
+                    plugin.getMessageManager().send(player, "messages.already-authenticated");
 
             case DATABASE_ERROR ->
-                    player.sendMessage(
-                            ChatColor.RED
-                                    + "Database error. Contact an administrator."
-                    );
+                    plugin.getMessageManager().send(player, "messages.database-error");
 
             default ->
-                    player.sendMessage(
-                            ChatColor.RED + "Registration failed."
-                    );
+                    plugin.getMessageManager().send(player, "messages.registration-failed");
         }
 
         releaseRequest(uuid, requestToken);

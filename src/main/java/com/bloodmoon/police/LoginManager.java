@@ -197,7 +197,6 @@ public final class LoginManager implements CommandExecutor {
                 plugin.getMessageManager().sendLines(player, "messages.login-success",
                         "player", player.getName());
 
-                TitleManager.showSuccess(player);
                 playSuccessSound(player);
 
                 loginAttemptManager.resetAsync(uuid, generation)

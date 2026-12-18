@@ -34,9 +34,7 @@ public final class ChatListener implements Listener {
         plugin.getServer().getScheduler().runTask(plugin, () -> {
             if (player.isOnline()
                     && !authManager.isAuthenticated(player.getUniqueId())) {
-                player.sendMessage(
-                        plugin.getMessageManager().get("messages.chat-blocked")
-                );
+                plugin.getMessageManager().send(player, "messages.chat-blocked");
             }
         });
     }

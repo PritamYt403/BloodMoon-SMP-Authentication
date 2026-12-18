@@ -163,10 +163,6 @@ public final class LoginAttemptManager {
         }
     }
 
-    public void cancelAttempt(UUID uuid) {
-        activeRequests.remove(uuid);
-    }
-
     private <T> CompletableFuture<T> enqueueLockoutOperation(
             UUID uuid,
             Supplier<T> operation

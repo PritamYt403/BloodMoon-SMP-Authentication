@@ -227,7 +227,8 @@ public final class LoginAttemptManager {
 
             } catch (SQLException exception) {
 
-                lockouts.put(uuid, Long.MAX_VALUE);
+                // Do not permanently cache a transient database failure.
+                lockouts.remove(uuid);
 
                 plugin.getLogger().severe(
                         "Could not read authentication lockout for "
@@ -318,7 +319,8 @@ public final class LoginAttemptManager {
 
             } catch (SQLException exception) {
 
-                lockouts.put(uuid, Long.MAX_VALUE);
+                // Allow a later authentication request to retry the database.
+                lockouts.remove(uuid);
 
                 plugin.getLogger().severe(
                         "Could not save authentication lockout for "

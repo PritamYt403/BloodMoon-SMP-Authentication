@@ -40,12 +40,12 @@ public final class BossBarManager {
                 plugin.getConfig().getInt("auth.timeout-seconds", 60)
         );
 
-        String action = registered ? "log in" : "register";
+        String titlePath = registered ? "login" : "register";
 
         BossBar bar = Bukkit.createBossBar(
-                createTitle(timeoutSeconds, action),
-                BarColor.YELLOW,
-                BarStyle.SOLID
+                createTitle(timeoutSeconds, titlePath),
+                plugin.getMessageManager().bossbarColor(),
+                plugin.getMessageManager().bossbarStyle()
         );
 
         bar.setProgress(1.0);
@@ -56,7 +56,7 @@ public final class BossBarManager {
 
         final int[] remaining = {timeoutSeconds};
 
-        updateBossBar(bar, remaining[0], timeoutSeconds, action);
+        updateBossBar(bar, remaining[0], timeoutSeconds, titlePath);
 
         BukkitTask task = Bukkit.getScheduler().runTaskTimer(
                 plugin,
@@ -95,7 +95,7 @@ public final class BossBarManager {
                             bar,
                             remaining[0],
                             timeoutSeconds,
-                            action
+                            titlePath
                     );
 
                     if (remaining[0] == 10) {
@@ -130,31 +130,22 @@ public final class BossBarManager {
         tasks.put(uuid, task);
     }
 
-    private String createTitle(int seconds, String action) {
-        return ChatColor.GOLD + "" + ChatColor.BOLD
-                + "BLOODMOON "
-                + ChatColor.WHITE + "➜ "
-                + ChatColor.GRAY + "You have "
-                + ChatColor.YELLOW + ChatColor.BOLD
-                + seconds
-                + ChatColor.GRAY + " seconds left to "
-                + ChatColor.YELLOW + action
-                + ChatColor.GRAY + ".";
+    private String createTitle(int seconds, String titlePath) {
+        return plugin.getMessageManager().bossbarTitle(
+                titlePath,
+                "seconds", seconds
+        );
     }
 
     private void updateBossBar(
             BossBar bar,
             int seconds,
             int totalSeconds,
-            String action
+            String titlePath
     ) {
-        bar.setTitle(createTitle(seconds, action));
-
+        bar.setTitle(createTitle(seconds, titlePath));
         double progress = seconds / (double) totalSeconds;
-
-        bar.setProgress(
-                Math.max(0.0, Math.min(1.0, progress))
-        );
+        bar.setProgress(Math.max(0.0, Math.min(1.0, progress)));
     }
 
     private void playSound(

@@ -50,6 +50,8 @@ public final class LoginAttemptManager {
     private final AtomicLong generationSequence =
             new AtomicLong();
 
+    private final Object stateLock = new Object();
+
     public LoginAttemptManager(
             BloodMoonPolice plugin,
             DatabaseManager database
@@ -59,16 +61,17 @@ public final class LoginAttemptManager {
     }
 
     public long startConnection(UUID uuid) {
-
-        long generation = generationSequence.incrementAndGet();
-
-        connectionGenerations.put(uuid, generation);
-
-        return generation;
+        synchronized (stateLock) {
+            long generation = generationSequence.incrementAndGet();
+            connectionGenerations.put(uuid, generation);
+            return generation;
+        }
     }
 
     public void invalidateConnection(UUID uuid) {
-        connectionGenerations.remove(uuid);
+        synchronized (stateLock) {
+            connectionGenerations.remove(uuid);
+        }
     }
 
     public long getConnectionGeneration(UUID uuid) {
@@ -81,7 +84,8 @@ public final class LoginAttemptManager {
     ) {
         Long current = connectionGenerations.get(uuid);
 
-        return current != null && current.longValue() == generation;
+        return current != null
+                && current.longValue() == generation;
     }
 
     public int getMaximumAttempts() {
@@ -105,7 +109,6 @@ public final class LoginAttemptManager {
     }
 
     public UUID beginAttempt(UUID uuid) {
-
         UUID requestToken = UUID.randomUUID();
 
         UUID existing = activeRequests.putIfAbsent(
@@ -134,43 +137,46 @@ public final class LoginAttemptManager {
     ) {
         return CompletableFuture.supplyAsync(() -> {
 
-            Long cachedExpiry = lockouts.get(uuid);
+            synchronized (stateLock) {
 
-            if (cachedExpiry != null) {
-                return checkCachedExpiry(uuid, cachedExpiry);
-            }
+                Long cachedExpiry = lockouts.get(uuid);
 
-            try {
-                var savedExpiry = database.getLockoutExpiry(uuid);
-
-                if (savedExpiry.isEmpty()) {
-                    return LockoutStatus.NOT_LOCKED;
+                if (cachedExpiry != null) {
+                    return checkCachedExpiry(uuid, cachedExpiry);
                 }
 
-                long expiry = savedExpiry.getAsLong();
+                try {
+                    var savedExpiry = database.getLockoutExpiry(uuid);
 
-                if (System.currentTimeMillis() >= expiry) {
-                    database.deleteLockout(uuid);
-                    attempts.remove(uuid);
+                    if (savedExpiry.isEmpty()) {
+                        return LockoutStatus.NOT_LOCKED;
+                    }
 
-                    return LockoutStatus.NOT_LOCKED;
+                    long expiry = savedExpiry.getAsLong();
+
+                    if (System.currentTimeMillis() >= expiry) {
+                        database.deleteLockout(uuid);
+                        attempts.remove(uuid);
+
+                        return LockoutStatus.NOT_LOCKED;
+                    }
+
+                    lockouts.put(uuid, expiry);
+
+                    return LockoutStatus.LOCKED;
+
+                } catch (SQLException exception) {
+
+                    lockouts.put(uuid, Long.MAX_VALUE);
+
+                    plugin.getLogger().severe(
+                            "Could not read authentication lockout for "
+                                    + uuid + ": "
+                                    + exception.getMessage()
+                    );
+
+                    return LockoutStatus.UNAVAILABLE;
                 }
-
-                lockouts.put(uuid, expiry);
-
-                return LockoutStatus.LOCKED;
-
-            } catch (SQLException exception) {
-
-                lockouts.put(uuid, Long.MAX_VALUE);
-
-                plugin.getLogger().severe(
-                        "Could not read authentication lockout for "
-                                + uuid + ": "
-                                + exception.getMessage()
-                );
-
-                return LockoutStatus.UNAVAILABLE;
             }
         });
     }
@@ -210,84 +216,105 @@ public final class LoginAttemptManager {
     }
 
     public CompletableFuture<FailureResult> recordFailureAsync(
-            UUID uuid
+            UUID uuid,
+            long generation
     ) {
         final int maximum = getMaximumAttempts();
         final int lockoutSeconds = getLockoutSeconds();
 
         return CompletableFuture.supplyAsync(() -> {
 
-            int current = attempts.compute(
-                    uuid,
-                    (key, previous) -> Math.min(
-                            maximum,
-                            (previous == null ? 0 : previous) + 1
-                    )
-            );
+            synchronized (stateLock) {
 
-            if (current < maximum) {
-                return new FailureResult(
-                        FailureStatus.ATTEMPT_RECORDED,
-                        maximum - current,
-                        lockoutSeconds
-                );
-            }
+                if (!isCurrentConnection(uuid, generation)) {
+                    return new FailureResult(
+                            FailureStatus.UNAVAILABLE,
+                            0,
+                            lockoutSeconds
+                    );
+                }
 
-            long expiry = System.currentTimeMillis()
-                    + (lockoutSeconds * 1000L);
-
-            try {
-                database.saveLockout(uuid, expiry);
-                lockouts.put(uuid, expiry);
-
-                return new FailureResult(
-                        FailureStatus.LOCKED,
-                        0,
-                        lockoutSeconds
+                int current = attempts.compute(
+                        uuid,
+                        (key, previous) -> Math.min(
+                                maximum,
+                                (previous == null ? 0 : previous) + 1
+                        )
                 );
 
-            } catch (SQLException exception) {
+                if (current < maximum) {
+                    return new FailureResult(
+                            FailureStatus.ATTEMPT_RECORDED,
+                            maximum - current,
+                            lockoutSeconds
+                    );
+                }
 
-                lockouts.put(uuid, Long.MAX_VALUE);
+                long expiry = System.currentTimeMillis()
+                        + (lockoutSeconds * 1000L);
 
-                plugin.getLogger().severe(
-                        "Could not save authentication lockout for "
-                                + uuid + ": "
-                                + exception.getMessage()
-                );
+                try {
+                    database.saveLockout(uuid, expiry);
+                    lockouts.put(uuid, expiry);
 
-                return new FailureResult(
-                        FailureStatus.UNAVAILABLE,
-                        0,
-                        lockoutSeconds
-                );
+                    return new FailureResult(
+                            FailureStatus.LOCKED,
+                            0,
+                            lockoutSeconds
+                    );
+
+                } catch (SQLException exception) {
+
+                    lockouts.put(uuid, Long.MAX_VALUE);
+
+                    plugin.getLogger().severe(
+                            "Could not save authentication lockout for "
+                                    + uuid + ": "
+                                    + exception.getMessage()
+                    );
+
+                    return new FailureResult(
+                            FailureStatus.UNAVAILABLE,
+                            0,
+                            lockoutSeconds
+                    );
+                }
             }
         });
     }
 
-    public CompletableFuture<Boolean> resetAsync(UUID uuid) {
-
-        attempts.remove(uuid);
-
+    public CompletableFuture<Boolean> resetAsync(
+            UUID uuid,
+            long generation
+    ) {
         return CompletableFuture.supplyAsync(() -> {
 
-            try {
-                database.deleteLockout(uuid);
-                lockouts.remove(uuid);
+            synchronized (stateLock) {
 
-                return true;
+                if (!isCurrentConnection(uuid, generation)) {
+                    return true;
+                }
 
-            } catch (SQLException exception) {
+                try {
+                    database.deleteLockout(uuid);
 
-                lockouts.remove(uuid);
+                    attempts.remove(uuid);
+                    lockouts.remove(uuid);
 
-                plugin.getLogger().severe(
-                        "Could not clear authentication lockout for "
-                                + uuid + ": "
-                                + exception.getMessage()
-                );
+                    return true;
 
-                return false;
+                } catch (SQLException exception) {
+
+                    lockouts.remove(uuid);
+
+                    plugin.getLogger().severe(
+                            "Could not clear authentication lockout for "
+                                    + uuid + ": "
+                                    + exception.getMessage()
+                    );
+
+                    return false;
+                }
             }
         });
     }
@@ -341,9 +368,11 @@ public final class LoginAttemptManager {
     }
 
     public void clearAll() {
-        attempts.clear();
-        lockouts.clear();
-        activeRequests.clear();
-        connectionGenerations.clear();
+        synchronized (stateLock) {
+            attempts.clear();
+            lockouts.clear();
+            activeRequests.clear();
+            connectionGenerations.clear();
+        }
     }
 }

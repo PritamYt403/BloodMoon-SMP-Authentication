@@ -64,8 +64,7 @@ public final class LoginListener implements Listener {
 
                             if (isCurrentJoin(player, generation)) {
                                 player.kickPlayer(
-                                        ChatColor.RED
-                                                + "Authentication database unavailable."
+                                        plugin.getMessageManager().get("messages.join-database-error")
                                 );
                             }
                         });

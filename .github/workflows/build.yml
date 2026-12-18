@@ -15,10 +15,15 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: bloodmoonpolice-build
+  cancel-in-progress: false
+
 jobs:
   build:
     name: Build Paper 26.3 Plugin
     runs-on: ubuntu-latest
+    timeout-minutes: 45
 
     steps:
       - name: Checkout Repository
@@ -39,8 +44,34 @@ jobs:
       - name: Show Java Version
         run: java --version
 
-      - name: Build Plugin
-        run: gradle clean build --no-daemon
+      - name: Build Plugin With Retry
+        shell: bash
+        run: |
+          MAX_ATTEMPTS=5
+
+          for attempt in $(seq 1 "$MAX_ATTEMPTS"); do
+            echo "======================================"
+            echo "Build attempt $attempt of $MAX_ATTEMPTS"
+            echo "======================================"
+
+            if gradle clean build \
+              --no-daemon \
+              --max-workers=2; then
+
+              echo "Build successful!"
+              exit 0
+            fi
+
+            if [ "$attempt" -lt "$MAX_ATTEMPTS" ]; then
+              WAIT_TIME=$((attempt * 30))
+
+              echo "Build failed. Retrying in ${WAIT_TIME} seconds..."
+              sleep "$WAIT_TIME"
+            fi
+          done
+
+          echo "All build attempts failed."
+          exit 1
 
       - name: Upload BloodMoonPolice JAR
         uses: actions/upload-artifact@v4

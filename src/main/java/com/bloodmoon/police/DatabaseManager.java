@@ -1,39 +1,22 @@
+package com.bloodmoon.police;
 
-public DatabaseManager(JavaPlugin plugin)
-        throws SQLException, IOException {
+import org.bukkit.plugin.java.JavaPlugin;
 
-    this.plugin = plugin;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.sql.*;
+import java.time.Instant;
+import java.util.Optional;
+import java.util.OptionalLong;
+import java.util.UUID;
 
-    Path folder = plugin.getDataFolder()
-            .toPath()
-            .resolve("database");
+public final class DatabaseManager implements AutoCloseable {
 
-    Files.createDirectories(folder);
+    private static final int DATABASE_VERSION = 2;
 
-    databasePath = folder.resolve("auth.db");
+    private final JavaPlugin plugin;
+    private final Path databasePath;
+    private Connection connection;
 
-    try {
-        connect();
-        initializeDatabase();
-
-    } catch (SQLException | IOException | RuntimeException exception) {
-
-        if (connection != null) {
-            try {
-                if (!connection.isClosed()) {
-                    connection.close();
-                }
-            } catch (SQLException closeException) {
-                exception.addSuppressed(closeException);
-
-                plugin.getLogger().severe(
-                        "Could not close database connection after "
-                                + "initialization failure: "
-                                + closeException.getMessage()
-                );
-            }
-        }
-
-        throw exception;
-    }
-}
+    // Constructor এখানে থাকবে

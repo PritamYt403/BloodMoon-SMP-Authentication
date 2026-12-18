@@ -39,6 +39,10 @@ public final class LoginAttemptManager {
     private final Map<UUID, Integer> attempts =
             new ConcurrentHashMap<>();
 
+    // Invalidates delayed password results after a successful authentication.
+    private final Map<UUID, Long> attemptStateVersions =
+            new ConcurrentHashMap<>();
+
     private final Map<UUID, Long> lockouts =
             new ConcurrentHashMap<>();
 
@@ -92,6 +96,12 @@ public final class LoginAttemptManager {
 
         return current != null
                 && current.longValue() == generation;
+    }
+
+    public long getAttemptStateVersion(UUID uuid) {
+        synchronized (stateLock) {
+            return attemptStateVersions.getOrDefault(uuid, 0L);
+        }
     }
 
     public int getMaximumAttempts() {
@@ -273,19 +283,17 @@ public final class LoginAttemptManager {
 
     public CompletableFuture<FailureResult> recordFailureAsync(
             UUID uuid,
-            long generation
+            long stateVersion
     ) {
         final int maximum = getMaximumAttempts();
         final int lockoutSeconds = getLockoutSeconds();
 
         return enqueueLockoutOperation(uuid, () -> {
 
-            if (!isCurrentConnection(uuid, generation)) {
-                return new FailureResult(
-                        FailureStatus.UNAVAILABLE,
-                        0,
-                        lockoutSeconds
-                );
+            // A wrong-password result remains countable after disconnect, but
+            // must not override a newer successful login or registration.
+            if (attemptStateVersions.getOrDefault(uuid, 0L) != stateVersion) {
+                return null;
             }
 
             int current = attempts.compute(
@@ -349,7 +357,9 @@ public final class LoginAttemptManager {
                     return CompletableFuture.completedFuture(true);
                 }
 
-                // Clear memory immediately after successful login.
+                // Invalidate password checks still completing from an older
+                // connection before clearing the current failure state.
+                attemptStateVersions.merge(uuid, 1L, Long::sum);
                 attempts.remove(uuid);
                 lockouts.remove(uuid);
             }
@@ -442,6 +452,7 @@ public final class LoginAttemptManager {
     public void clearAll() {
         synchronized (stateLock) {
             attempts.clear();
+            attemptStateVersions.clear();
             lockouts.clear();
             activeRequests.clear();
             connectionGenerations.clear();

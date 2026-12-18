@@ -5,7 +5,6 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
-import org.bukkit.event.player.PlayerCommandSendEvent;
 
 import java.util.Locale;
 import java.util.Set;
@@ -66,16 +65,4 @@ public final class CommandProtectionListener implements Listener {
         }
     }
 
-    @EventHandler(priority = EventPriority.HIGHEST)
-    public void onCommandSend(PlayerCommandSendEvent event) {
-        Player player = event.getPlayer();
-
-        if (!isLocked(player)) {
-            return;
-        }
-
-        event.getCommands().removeIf(command ->
-                !ALLOWED_COMMANDS.contains(command.toLowerCase(Locale.ROOT))
-        );
-    }
 }

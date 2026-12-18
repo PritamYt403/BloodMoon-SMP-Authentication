@@ -53,6 +53,7 @@ public final class BloodMoonPolice extends JavaPlugin {
                 this,
                 database
         );
+        loginAttemptManager.startCleanup();
 
         backupManager = new BackupManager(
                 this,

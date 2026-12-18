@@ -6,7 +6,6 @@ import org.bukkit.entity.Player;
 
 import java.sql.SQLException;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
@@ -41,8 +40,8 @@ public final class LoginAttemptManager {
     private final Map<UUID, Long> lockouts =
             new ConcurrentHashMap<>();
 
-    private final Set<UUID> inProgress =
-            ConcurrentHashMap.newKeySet();
+    private final Map<UUID, UUID> activeRequests =
+            new ConcurrentHashMap<>();
 
     private final Map<UUID, Long> connectionGenerations =
             new ConcurrentHashMap<>();
@@ -104,12 +103,29 @@ public final class LoginAttemptManager {
         );
     }
 
-    public boolean beginAttempt(UUID uuid) {
-        return inProgress.add(uuid);
+    public UUID beginAttempt(UUID uuid) {
+
+        UUID requestToken = UUID.randomUUID();
+
+        UUID existing = activeRequests.putIfAbsent(
+                uuid,
+                requestToken
+        );
+
+        return existing == null ? requestToken : null;
     }
 
-    public void endAttempt(UUID uuid) {
-        inProgress.remove(uuid);
+    public void endAttempt(
+            UUID uuid,
+            UUID requestToken
+    ) {
+        if (requestToken != null) {
+            activeRequests.remove(uuid, requestToken);
+        }
+    }
+
+    public void cancelAttempt(UUID uuid) {
+        activeRequests.remove(uuid);
     }
 
     public CompletableFuture<LockoutStatus> checkLockoutAsync(
@@ -326,7 +342,7 @@ public final class LoginAttemptManager {
     public void clearAll() {
         attempts.clear();
         lockouts.clear();
-        inProgress.clear();
+        activeRequests.clear();
         connectionGenerations.clear();
     }
 }

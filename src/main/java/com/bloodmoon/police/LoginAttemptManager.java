@@ -43,6 +43,10 @@ public final class LoginAttemptManager {
     private final Map<UUID, Long> attemptStateVersions =
             new ConcurrentHashMap<>();
 
+    // Keep state versions only while password checks are in flight.
+    private final Map<UUID, Integer> pendingPasswordChecks =
+            new ConcurrentHashMap<>();
+
     private final Map<UUID, Long> lockouts =
             new ConcurrentHashMap<>();
 
@@ -98,9 +102,24 @@ public final class LoginAttemptManager {
                 && current.longValue() == generation;
     }
 
-    public long getAttemptStateVersion(UUID uuid) {
+    public long beginPasswordCheck(UUID uuid) {
         synchronized (stateLock) {
+            pendingPasswordChecks.merge(uuid, 1, Integer::sum);
             return attemptStateVersions.getOrDefault(uuid, 0L);
+        }
+    }
+
+    public void finishPasswordCheck(UUID uuid) {
+        synchronized (stateLock) {
+            Integer pending = pendingPasswordChecks.get(uuid);
+
+            if (pending == null || pending <= 1) {
+                pendingPasswordChecks.remove(uuid);
+                attemptStateVersions.remove(uuid);
+                return;
+            }
+
+            pendingPasswordChecks.put(uuid, pending - 1);
         }
     }
 
@@ -453,6 +472,7 @@ public final class LoginAttemptManager {
         synchronized (stateLock) {
             attempts.clear();
             attemptStateVersions.clear();
+            pendingPasswordChecks.clear();
             lockouts.clear();
             activeRequests.clear();
             connectionGenerations.clear();

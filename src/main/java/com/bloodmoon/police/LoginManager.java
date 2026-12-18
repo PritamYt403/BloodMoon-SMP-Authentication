@@ -53,6 +53,8 @@ public final class LoginManager implements CommandExecutor {
 
         long generation =
                 loginAttemptManager.getConnectionGeneration(uuid);
+        long attemptStateVersion =
+                loginAttemptManager.getAttemptStateVersion(uuid);
 
         UUID requestToken =
                 loginAttemptManager.beginAttempt(uuid);
@@ -109,8 +111,50 @@ public final class LoginManager implements CommandExecutor {
                         authManager.loginAsync(uuid, password)
                                 .whenComplete((result, error) -> {
 
-                                    runOnMainThread(() -> {
+                                    if (error == null
+                                            && result == AuthManager.Result.WRONG_PASSWORD) {
+                                        loginAttemptManager.recordFailureAsync(
+                                                uuid,
+                                                attemptStateVersion
+                                        ).whenComplete((failureResult, failureError) -> {
+                                            runOnMainThread(() -> {
+                                                if (!isCurrentConnection(player, generation)) {
+                                                    releaseRequest(uuid, requestToken);
+                                                    return;
+                                                }
 
+                                                if (failureError != null) {
+                                                    plugin.getLogger().severe(
+                                                            "Could not record failed login attempt for "
+                                                                    + uuid + ": " + failureError
+                                                    );
+                                                    player.kickPlayer(
+                                                            ChatColor.RED
+                                                                    + "Authentication temporarily unavailable.\\n"
+                                                                    + ChatColor.YELLOW
+                                                                    + "Please contact an administrator."
+                                                    );
+                                                    releaseRequest(uuid, requestToken);
+                                                    return;
+                                                }
+
+                                                if (failureResult == null) {
+                                                    releaseRequest(uuid, requestToken);
+                                                    return;
+                                                }
+
+                                                handleWrongPassword(
+                                                        player,
+                                                        uuid,
+                                                        requestToken,
+                                                        failureResult
+                                                );
+                                            });
+                                        });
+                                        return;
+                                    }
+
+                                    runOnMainThread(() -> {
                                         if (!isCurrentConnection(player, generation)) {
                                             releaseRequest(uuid, requestToken);
                                             return;
@@ -121,12 +165,10 @@ public final class LoginManager implements CommandExecutor {
                                                     "Unexpected asynchronous login failure for "
                                                             + uuid + ": " + error
                                             );
-
                                             player.sendMessage(
                                                     ChatColor.RED
                                                             + "Login failed due to an internal error."
                                             );
-
                                             releaseRequest(uuid, requestToken);
                                             return;
                                         }
@@ -204,74 +246,10 @@ public final class LoginManager implements CommandExecutor {
                                     + "You are not registered. Use /register."
                     );
 
-            case WRONG_PASSWORD -> {
-                player.sendMessage(
-                        ChatColor.YELLOW
-                                + "Incorrect password. Checking attempts..."
-                );
-
-                loginAttemptManager.recordFailureAsync(uuid, generation)
-                        .whenComplete((failureResult, error) -> {
-
-                            runOnMainThread(() -> {
-
-                                if (!isCurrentConnection(player, generation)) {
-                                    releaseRequest(uuid, requestToken);
-                                    return;
-                                }
-
-                                if (error != null || failureResult == null) {
-                                    plugin.getLogger().severe(
-                                            "Could not record failed login attempt for "
-                                                    + uuid + ": " + error
-                                    );
-
-                                    player.kickPlayer(
-                                            ChatColor.RED
-                                                    + "Authentication temporarily unavailable.\n"
-                                                    + ChatColor.YELLOW
-                                                    + "Please contact an administrator."
-                                    );
-
-                                    releaseRequest(uuid, requestToken);
-                                    return;
-                                }
-
-                                switch (failureResult.status()) {
-
-                                    case ATTEMPT_RECORDED ->
-                                            player.sendMessage(
-                                                    ChatColor.RED
-                                                            + "Incorrect password! "
-                                                            + ChatColor.YELLOW
-                                                            + failureResult.attemptsRemaining()
-                                                            + ChatColor.GRAY
-                                                            + " attempts remaining."
-                                            );
-
-                                    case LOCKED -> player.kickPlayer(
-                                            ChatColor.RED
-                                                    + "Too many incorrect attempts!\n"
-                                                    + ChatColor.YELLOW
-                                                    + "Login and registration are locked for "
-                                                    + failureResult.lockoutSeconds()
-                                                    + " seconds."
-                                    );
-
-                                    case UNAVAILABLE -> player.kickPlayer(
-                                            ChatColor.RED
-                                                    + "Authentication temporarily unavailable.\n"
-                                                    + ChatColor.YELLOW
-                                                    + "Please contact an administrator."
-                                    );
-                                }
-
-                                releaseRequest(uuid, requestToken);
-                            });
-                        });
-
-                return;
-            }
+            case WRONG_PASSWORD ->
+                    player.sendMessage(
+                            ChatColor.RED + "Incorrect password."
+                    );
 
             case DATABASE_ERROR ->
                     player.sendMessage(
@@ -283,6 +261,48 @@ public final class LoginManager implements CommandExecutor {
                     player.sendMessage(
                             ChatColor.RED + "Login failed."
                     );
+        }
+
+        releaseRequest(uuid, requestToken);
+    }
+
+    private void handleWrongPassword(
+            Player player,
+            UUID uuid,
+            UUID requestToken,
+            LoginAttemptManager.FailureResult failureResult
+    ) {
+        player.sendMessage(
+                ChatColor.YELLOW
+                        + "Incorrect password. Checking attempts..."
+        );
+
+        switch (failureResult.status()) {
+            case ATTEMPT_RECORDED ->
+                    player.sendMessage(
+                            ChatColor.RED
+                                    + "Incorrect password! "
+                                    + ChatColor.YELLOW
+                                    + failureResult.attemptsRemaining()
+                                    + ChatColor.GRAY
+                                    + " attempts remaining."
+                    );
+
+            case LOCKED -> player.kickPlayer(
+                    ChatColor.RED
+                            + "Too many incorrect attempts!\\n"
+                            + ChatColor.YELLOW
+                            + "Login and registration are locked for "
+                            + failureResult.lockoutSeconds()
+                            + " seconds."
+            );
+
+            case UNAVAILABLE -> player.kickPlayer(
+                    ChatColor.RED
+                            + "Authentication temporarily unavailable.\\n"
+                            + ChatColor.YELLOW
+                            + "Please contact an administrator."
+            );
         }
 
         releaseRequest(uuid, requestToken);

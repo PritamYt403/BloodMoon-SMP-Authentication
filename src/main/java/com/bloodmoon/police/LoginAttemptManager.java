@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
 
 public final class LoginAttemptManager {
 
@@ -46,6 +47,9 @@ public final class LoginAttemptManager {
     private final Map<UUID, Long> connectionGenerations =
             new ConcurrentHashMap<>();
 
+    private final AtomicLong generationSequence =
+            new AtomicLong();
+
     public LoginAttemptManager(
             BloodMoonPolice plugin,
             DatabaseManager database
@@ -55,19 +59,16 @@ public final class LoginAttemptManager {
     }
 
     public long startConnection(UUID uuid) {
-        return connectionGenerations.merge(
-                uuid,
-                1L,
-                Long::sum
-        );
+
+        long generation = generationSequence.incrementAndGet();
+
+        connectionGenerations.put(uuid, generation);
+
+        return generation;
     }
 
     public void invalidateConnection(UUID uuid) {
-        connectionGenerations.merge(
-                uuid,
-                1L,
-                Long::sum
-        );
+        connectionGenerations.remove(uuid);
     }
 
     public long getConnectionGeneration(UUID uuid) {
@@ -80,7 +81,7 @@ public final class LoginAttemptManager {
     ) {
         Long current = connectionGenerations.get(uuid);
 
-        return current != null && current == generation;
+        return current != null && current.longValue() == generation;
     }
 
     public int getMaximumAttempts() {

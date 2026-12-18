@@ -43,7 +43,7 @@ public final class MessageManager {
     public void send(CommandSender sender, String path, Object... replacements) {
         String value = get(path, replacements);
         if (value.isEmpty()) return;
-        sender.sendMessage(prefix() + " &8» " + value);
+        sender.sendMessage(color(prefix() + " &8» " + value));
     }
 
     public void sendLines(Player player, String path, Object... replacements) {

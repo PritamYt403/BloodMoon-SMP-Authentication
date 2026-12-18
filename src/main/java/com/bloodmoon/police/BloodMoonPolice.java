@@ -119,7 +119,7 @@ public final class BloodMoonPolice extends JavaPlugin {
         );
 
         getServer().getPluginManager().registerEvents(
-                new CommandProtectionListener(authManager),
+                new CommandProtectionListener(this, authManager),
                 this
         );
 

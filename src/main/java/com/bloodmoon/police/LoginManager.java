@@ -54,7 +54,10 @@ public final class LoginManager implements CommandExecutor {
         long generation =
                 loginAttemptManager.getConnectionGeneration(uuid);
 
-        if (!loginAttemptManager.beginAttempt(uuid)) {
+        UUID requestToken =
+                loginAttemptManager.beginAttempt(uuid);
+
+        if (requestToken == null) {
             player.sendMessage(
                     ChatColor.YELLOW
                             + "An authentication request is already processing."
@@ -74,7 +77,7 @@ public final class LoginManager implements CommandExecutor {
                     runOnMainThread(() -> {
 
                         if (!isCurrentConnection(player, generation)) {
-                            loginAttemptManager.endAttempt(uuid);
+                            releaseRequest(uuid, requestToken);
                             return;
                         }
 
@@ -89,7 +92,7 @@ public final class LoginManager implements CommandExecutor {
                                             + "Authentication is temporarily unavailable."
                             );
 
-                            loginAttemptManager.endAttempt(uuid);
+                            releaseRequest(uuid, requestToken);
                             return;
                         }
 
@@ -99,7 +102,7 @@ public final class LoginManager implements CommandExecutor {
                                 == LoginAttemptManager.LockoutStatus.UNAVAILABLE) {
 
                             loginAttemptManager.notifyLockedOut(player);
-                            loginAttemptManager.endAttempt(uuid);
+                            releaseRequest(uuid, requestToken);
                             return;
                         }
 
@@ -109,7 +112,7 @@ public final class LoginManager implements CommandExecutor {
                                     runOnMainThread(() -> {
 
                                         if (!isCurrentConnection(player, generation)) {
-                                            loginAttemptManager.endAttempt(uuid);
+                                            releaseRequest(uuid, requestToken);
                                             return;
                                         }
 
@@ -124,7 +127,7 @@ public final class LoginManager implements CommandExecutor {
                                                             + "Login failed due to an internal error."
                                             );
 
-                                            loginAttemptManager.endAttempt(uuid);
+                                            releaseRequest(uuid, requestToken);
                                             return;
                                         }
 
@@ -132,6 +135,7 @@ public final class LoginManager implements CommandExecutor {
                                                 player,
                                                 uuid,
                                                 generation,
+                                                requestToken,
                                                 result
                                         );
                                     });
@@ -146,10 +150,11 @@ public final class LoginManager implements CommandExecutor {
             Player player,
             UUID uuid,
             long generation,
+            UUID requestToken,
             AuthManager.Result result
     ) {
         if (!isCurrentConnection(player, generation)) {
-            loginAttemptManager.endAttempt(uuid);
+            releaseRequest(uuid, requestToken);
             return;
         }
 
@@ -177,7 +182,8 @@ public final class LoginManager implements CommandExecutor {
                 loginAttemptManager.resetAsync(uuid)
                         .whenComplete((cleared, error) -> {
 
-                            if (error != null || !Boolean.TRUE.equals(cleared)) {
+                            if (error != null
+                                    || !Boolean.TRUE.equals(cleared)) {
                                 plugin.getLogger().severe(
                                         "Could not fully clear login lockout for "
                                                 + uuid
@@ -210,7 +216,7 @@ public final class LoginManager implements CommandExecutor {
                             runOnMainThread(() -> {
 
                                 if (!isCurrentConnection(player, generation)) {
-                                    loginAttemptManager.endAttempt(uuid);
+                                    releaseRequest(uuid, requestToken);
                                     return;
                                 }
 
@@ -227,7 +233,7 @@ public final class LoginManager implements CommandExecutor {
                                                     + "Please contact an administrator."
                                     );
 
-                                    loginAttemptManager.endAttempt(uuid);
+                                    releaseRequest(uuid, requestToken);
                                     return;
                                 }
 
@@ -260,7 +266,7 @@ public final class LoginManager implements CommandExecutor {
                                     );
                                 }
 
-                                loginAttemptManager.endAttempt(uuid);
+                                releaseRequest(uuid, requestToken);
                             });
                         });
 
@@ -279,7 +285,14 @@ public final class LoginManager implements CommandExecutor {
                     );
         }
 
-        loginAttemptManager.endAttempt(uuid);
+        releaseRequest(uuid, requestToken);
+    }
+
+    private void releaseRequest(
+            UUID uuid,
+            UUID requestToken
+    ) {
+        loginAttemptManager.endAttempt(uuid, requestToken);
     }
 
     private boolean isCurrentConnection(

@@ -62,7 +62,10 @@ public final class RegisterManager implements CommandExecutor {
         long generation =
                 loginAttemptManager.getConnectionGeneration(uuid);
 
-        if (!loginAttemptManager.beginAttempt(uuid)) {
+        UUID requestToken =
+                loginAttemptManager.beginAttempt(uuid);
+
+        if (requestToken == null) {
             player.sendMessage(
                     ChatColor.YELLOW
                             + "An authentication request is already processing."
@@ -83,7 +86,7 @@ public final class RegisterManager implements CommandExecutor {
                     runOnMainThread(() -> {
 
                         if (!isCurrentConnection(player, generation)) {
-                            loginAttemptManager.endAttempt(uuid);
+                            releaseRequest(uuid, requestToken);
                             return;
                         }
 
@@ -98,7 +101,7 @@ public final class RegisterManager implements CommandExecutor {
                                             + "Authentication is temporarily unavailable."
                             );
 
-                            loginAttemptManager.endAttempt(uuid);
+                            releaseRequest(uuid, requestToken);
                             return;
                         }
 
@@ -108,7 +111,7 @@ public final class RegisterManager implements CommandExecutor {
                                 == LoginAttemptManager.LockoutStatus.UNAVAILABLE) {
 
                             loginAttemptManager.notifyLockedOut(player);
-                            loginAttemptManager.endAttempt(uuid);
+                            releaseRequest(uuid, requestToken);
                             return;
                         }
 
@@ -121,7 +124,7 @@ public final class RegisterManager implements CommandExecutor {
                             runOnMainThread(() -> {
 
                                 if (!isCurrentConnection(player, generation)) {
-                                    loginAttemptManager.endAttempt(uuid);
+                                    releaseRequest(uuid, requestToken);
                                     return;
                                 }
 
@@ -136,7 +139,7 @@ public final class RegisterManager implements CommandExecutor {
                                                     + "Registration failed due to an internal error."
                                     );
 
-                                    loginAttemptManager.endAttempt(uuid);
+                                    releaseRequest(uuid, requestToken);
                                     return;
                                 }
 
@@ -144,6 +147,7 @@ public final class RegisterManager implements CommandExecutor {
                                         player,
                                         uuid,
                                         generation,
+                                        requestToken,
                                         result
                                 );
                             });
@@ -158,10 +162,11 @@ public final class RegisterManager implements CommandExecutor {
             Player player,
             UUID uuid,
             long generation,
+            UUID requestToken,
             AuthManager.Result result
     ) {
         if (!isCurrentConnection(player, generation)) {
-            loginAttemptManager.endAttempt(uuid);
+            releaseRequest(uuid, requestToken);
             return;
         }
 
@@ -222,7 +227,14 @@ public final class RegisterManager implements CommandExecutor {
                     );
         }
 
-        loginAttemptManager.endAttempt(uuid);
+        releaseRequest(uuid, requestToken);
+    }
+
+    private void releaseRequest(
+            UUID uuid,
+            UUID requestToken
+    ) {
+        loginAttemptManager.endAttempt(uuid, requestToken);
     }
 
     private boolean isCurrentConnection(

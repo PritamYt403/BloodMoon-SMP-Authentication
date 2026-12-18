@@ -187,9 +187,9 @@ public final class LoginListener implements Listener {
 
         loginAttemptManager.invalidateConnection(uuid);
 
-        // Release the old request without allowing its callback
-        // to remove a newer request's token.
-        loginAttemptManager.cancelAttempt(uuid);
+        // Keep any in-flight authentication request reserved until its
+        // async callback finishes. This prevents reconnects from starting
+        // overlapping BCrypt/database work for the same UUID.
 
         authManager.logout(uuid);
         bossBarManager.stop(uuid);

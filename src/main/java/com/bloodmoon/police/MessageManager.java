@@ -7,8 +7,12 @@ import org.bukkit.entity.Player;
 
 import java.io.File;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public final class MessageManager {
+    private static final Pattern HEX_COLOR = Pattern.compile("&#([A-Fa-f0-9]{6})");
+
     private final BloodMoonPolice plugin;
     private YamlConfiguration messages;
 
@@ -68,7 +72,27 @@ public final class MessageManager {
     }
 
     public String color(String input) {
-        return ChatColor.translateAlternateColorCodes('&', input == null ? "" : input);
+        if (input == null || input.isEmpty()) {
+            return "";
+        }
+
+        Matcher matcher = HEX_COLOR.matcher(input);
+        StringBuffer translated = new StringBuffer();
+
+        while (matcher.find()) {
+            String hex = matcher.group(1);
+            StringBuilder replacement = new StringBuilder("§x");
+            for (char character : hex.toCharArray()) {
+                replacement.append('§').append(character);
+            }
+            matcher.appendReplacement(
+                    translated,
+                    Matcher.quoteReplacement(replacement.toString())
+            );
+        }
+        matcher.appendTail(translated);
+
+        return ChatColor.translateAlternateColorCodes('&', translated.toString());
     }
 
     public String bossbarTitle(String path, Object... replacements) {

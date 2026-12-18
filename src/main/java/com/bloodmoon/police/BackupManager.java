@@ -27,6 +27,9 @@ public final class BackupManager {
             DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss-SSS")
                     .withZone(ZoneOffset.UTC);
 
+    private static final long MIN_INTERVAL_HOURS = 1;
+    private static final long MAX_INTERVAL_HOURS = 8760;
+
     private final BloodMoonPolice plugin;
     private final DatabaseManager database;
 
@@ -40,29 +43,57 @@ public final class BackupManager {
         this.database = database;
     }
 
-    public void start() {
-        if (!plugin.getConfig().getBoolean("backup.enabled", true)) {
-            plugin.getLogger().info("Automatic backups are disabled.");
+    public synchronized void start() {
+
+        if (backupTask != null) {
             return;
         }
 
-        long intervalHours = Math.max(
-                1,
-                plugin.getConfig().getLong("backup.interval-hours", 1)
+        if (!plugin.getConfig().getBoolean("backup.enabled", true)) {
+            plugin.getLogger().info(
+                    "Automatic backups are disabled."
+            );
+            return;
+        }
+
+        long configuredHours = plugin.getConfig().getLong(
+                "backup.interval-hours",
+                1
         );
 
-        long intervalTicks = intervalHours * 60L * 60L * 20L;
+        long intervalHours = Math.max(
+                MIN_INTERVAL_HOURS,
+                Math.min(MAX_INTERVAL_HOURS, configuredHours)
+        );
+
+        if (configuredHours != intervalHours) {
+            plugin.getLogger().warning(
+                    "Invalid backup.interval-hours value: "
+                            + configuredHours
+                            + ". Clamped to "
+                            + intervalHours
+                            + " hour(s)."
+            );
+        }
+
+        long intervalTicks = Math.multiplyExact(
+                intervalHours,
+                60L * 60L * 20L
+        );
 
         backupTask = Bukkit.getScheduler().runTaskTimerAsynchronously(
                 plugin,
                 () -> {
                     try {
                         createBackup();
+
                     } catch (Exception exception) {
+
                         plugin.getLogger().severe(
                                 "Automatic database backup failed: "
                                         + exception.getMessage()
                         );
+
                         exception.printStackTrace();
                     }
                 },
@@ -101,8 +132,10 @@ public final class BackupManager {
         );
 
         try {
+
             if (Files.exists(temporary)
                     || Files.exists(destination)) {
+
                 throw new IllegalStateException(
                         "Backup filename collision detected."
                 );
@@ -113,6 +146,7 @@ public final class BackupManager {
             verifyBackup(temporary);
 
             try {
+
                 Files.move(
                         temporary,
                         destination,
@@ -138,13 +172,16 @@ public final class BackupManager {
             );
 
             try {
+
                 retainBackups(backupFolder);
 
             } catch (Exception exception) {
+
                 plugin.getLogger().severe(
                         "Backup was created, but old backup cleanup failed: "
                                 + exception.getMessage()
                 );
+
                 exception.printStackTrace();
             }
 
@@ -204,7 +241,10 @@ public final class BackupManager {
 
         int maximum = Math.max(
                 1,
-                plugin.getConfig().getInt("backup.max-backups", 20)
+                plugin.getConfig().getInt(
+                        "backup.max-backups",
+                        20
+                )
         );
 
         List<Path> backups;
@@ -232,7 +272,7 @@ public final class BackupManager {
         }
     }
 
-    public void stop() {
+    public synchronized void stop() {
 
         if (backupTask != null) {
             backupTask.cancel();

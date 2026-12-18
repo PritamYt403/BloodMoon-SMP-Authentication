@@ -20,17 +20,15 @@ messages:
   internal-password-error: "&c✖ &fPassword update could not be completed due to an internal error."
   login-success:
     - "&8&m                                                  "
-    - "&4&l☠ ʙʟᴏᴏᴅᴍᴏᴏɴ sᴍᴘ"
-    - "&c&l✔ AUTHENTICATION COMPLETE"
-    - "&7Welcome back, &f{player}&7. Your identity has been verified."
-    - "&7You may now access the server."
+    - "&6&l✔ LOGIN SUCCESSFUL"
+    - "&fWelcome back, &e{player}&f."
+    - "&7Your identity has been verified. Enjoy your adventure."
     - "&8&m                                                  "
   register-success:
     - "&8&m                                                  "
-    - "&4&l☠ ʙʟᴏᴏᴅᴍᴏᴏɴ sᴍᴘ"
-    - "&c&l✦ ACCOUNT CREATED SUCCESSFULLY"
-    - "&7Your account is now secured and ready."
-    - "&7Enjoy your adventure, &f{player}&7."
+    - "&6&l✦ REGISTRATION SUCCESSFUL"
+    - "&fWelcome, &e{player}&f."
+    - "&7Your account has been secured successfully."
     - "&8&m                                                  "
   already-logged-in: "&e✔ &fYou are already authenticated."
   not-registered: "&c✖ &fNo account was found. Use &c/register <password> <confirm>&f."
@@ -64,14 +62,14 @@ messages:
 
 titles:
   login:
-    title: "&4&l☠ BLOODMOON SMP ☠"
-    subtitle: "&c&l⚔ LOGIN REQUIRED &8» &fUse /login"
+    title: "&6&l☠ BLOODMOON SMP ☠"
+    subtitle: "&e&l⚔ LOGIN REQUIRED &8» &fUse &e/login"
     fade-in: 10
     stay: 80
     fade-out: 10
   register:
     title: "&4&l☠ BLOODMOON SMP ☠"
-    subtitle: "&c&l✦ ACCOUNT REGISTRATION &8» &fUse /register"
+    subtitle: "&e&l✦ ACCOUNT REGISTRATION &8» &fUse &e/register"
     fade-in: 10
     stay: 80
     fade-out: 10

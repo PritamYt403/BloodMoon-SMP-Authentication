@@ -92,17 +92,15 @@ public final class LoginListener implements Listener {
 
                         if (registered) {
 
-                            player.sendMessage(plugin.getMessageManager().prefix() + " &8» "
-                                    + plugin.getMessageManager().get("messages.login-join",
-                                            "seconds", timeoutSeconds));
+                            plugin.getMessageManager().send(player, "messages.login-join",
+                                    "seconds", timeoutSeconds);
 
                             TitleManager.showLogin(player);
 
                         } else {
 
-                            player.sendMessage(plugin.getMessageManager().prefix() + " &8» "
-                                    + plugin.getMessageManager().get("messages.register-join",
-                                            "seconds", timeoutSeconds));
+                            plugin.getMessageManager().send(player, "messages.register-join",
+                                    "seconds", timeoutSeconds);
 
                             TitleManager.showRegister(player);
                         }

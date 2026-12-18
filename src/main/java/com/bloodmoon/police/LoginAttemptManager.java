@@ -56,6 +56,7 @@ public final class LoginAttemptManager {
 
     private final Object stateLock = new Object();
     private final Object queueLock = new Object();
+    private boolean shuttingDown;
 
     public LoginAttemptManager(
             BloodMoonPolice plugin,
@@ -142,6 +143,14 @@ public final class LoginAttemptManager {
             Supplier<T> operation
     ) {
         synchronized (queueLock) {
+
+            if (shuttingDown) {
+                return CompletableFuture.failedFuture(
+                        new IllegalStateException(
+                                "Login attempt manager is shutting down."
+                        )
+                );
+            }
 
             CompletableFuture<Void> previous =
                     lockoutQueues.getOrDefault(
@@ -410,6 +419,22 @@ public final class LoginAttemptManager {
                         + remainingSeconds
                         + " seconds."
         );
+    }
+
+    public void shutdownAndAwait() {
+        CompletableFuture<?>[] pending;
+
+        synchronized (queueLock) {
+            shuttingDown = true;
+            pending = lockoutQueues.values().toArray(
+                    CompletableFuture[]::new
+            );
+        }
+
+        // Do not close the shared SQLite connection until all queued
+        // lockout operations have completed.
+        CompletableFuture.allOf(pending).join();
+        clearAll();
     }
 
     public void clearAll() {

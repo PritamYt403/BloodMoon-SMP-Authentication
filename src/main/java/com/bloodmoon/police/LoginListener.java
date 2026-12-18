@@ -93,61 +93,17 @@ public final class LoginListener implements Listener {
 
                         if (registered) {
 
-                            player.sendMessage(
-                                    ChatColor.GOLD
-                                            + "" + ChatColor.BOLD
-                                            + "BLOODMOON SMP"
-                            );
-
-                            player.sendMessage(
-                                    ChatColor.YELLOW
-                                            + "➜ You have "
-                                            + ChatColor.WHITE
-                                            + ChatColor.BOLD
-                                            + timeoutSeconds
-                                            + " seconds "
-                                            + ChatColor.YELLOW
-                                            + "to login."
-                            );
-
-                            player.sendMessage(
-                                    ChatColor.GRAY
-                                            + "➜ Use "
-                                            + ChatColor.YELLOW
-                                            + "/login <password>"
-                                            + ChatColor.GRAY
-                                            + " to continue."
-                            );
+                            player.sendMessage(plugin.getMessageManager().prefix()
+                                    + " &8» &c⚔ &fLogin required. &7You have &c" + timeoutSeconds
+                                    + "s&7 to authenticate. Use &c/login <password>&7.");
 
                             TitleManager.showLogin(player);
 
                         } else {
 
-                            player.sendMessage(
-                                    ChatColor.GOLD
-                                            + "" + ChatColor.BOLD
-                                            + "BLOODMOON SMP"
-                            );
-
-                            player.sendMessage(
-                                    ChatColor.GREEN
-                                            + "➜ You have "
-                                            + ChatColor.WHITE
-                                            + ChatColor.BOLD
-                                            + timeoutSeconds
-                                            + " seconds "
-                                            + ChatColor.GREEN
-                                            + "to register."
-                            );
-
-                            player.sendMessage(
-                                    ChatColor.GRAY
-                                            + "➜ Use "
-                                            + ChatColor.YELLOW
-                                            + "/register <password> <confirm>"
-                                            + ChatColor.GRAY
-                                            + " to continue."
-                            );
+                            player.sendMessage(plugin.getMessageManager().prefix()
+                                    + " &8» &c✦ &fRegistration required. &7You have &c" + timeoutSeconds
+                                    + "s&7 to secure your account. Use &c/register <password> <confirm>&7.");
 
                             TitleManager.showRegister(player);
                         }

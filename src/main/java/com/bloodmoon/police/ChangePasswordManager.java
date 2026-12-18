@@ -35,15 +35,12 @@ public final class ChangePasswordManager implements CommandExecutor {
             String[] args
     ) {
         if (!(sender instanceof Player player)) {
-            sender.sendMessage("Players only.");
+            plugin.getMessageManager().send(sender, "messages.player-only");
             return true;
         }
 
         if (args.length != 2) {
-            player.sendMessage(
-                    ChatColor.RED
-                            + "Usage: /changepassword <old> <new>"
-            );
+            plugin.getMessageManager().send(player, "messages.usage-change-password");
             return true;
         }
 
@@ -56,19 +53,14 @@ public final class ChangePasswordManager implements CommandExecutor {
                 loginAttemptManager.beginAttempt(uuid);
 
         if (requestToken == null) {
-            player.sendMessage(
-                    ChatColor.YELLOW
-                            + "Another authentication request is already processing."
-            );
+            plugin.getMessageManager().send(player, "messages.request-processing");
             return true;
         }
 
         String oldPassword = args[0];
         String newPassword = args[1];
 
-        player.sendMessage(
-                ChatColor.YELLOW + "Changing your password..."
-        );
+        plugin.getMessageManager().send(player, "messages.changing-password");
 
         authManager.changePasswordAsync(
                 uuid,
@@ -89,10 +81,7 @@ public final class ChangePasswordManager implements CommandExecutor {
                                     + uuid + ": " + error
                     );
 
-                    player.sendMessage(
-                            ChatColor.RED
-                                    + "Password change failed due to an internal error."
-                    );
+                    plugin.getMessageManager().send(player, "messages.internal-password-error");
 
                     releaseRequest(uuid, requestToken);
                     return;
@@ -102,58 +91,29 @@ public final class ChangePasswordManager implements CommandExecutor {
                     switch (result) {
 
                         case SUCCESS -> {
-                            player.sendMessage(
-                                    ChatColor.GREEN
-                                            + "Password changed successfully!"
-                            );
-
-                            player.sendMessage(
-                                    ChatColor.GRAY
-                                            + "Your new password is now active."
-                            );
+                            plugin.getMessageManager().sendLines(player, "messages.password-changed");
                         }
 
                         case NOT_AUTHENTICATED ->
-                                player.sendMessage(
-                                        ChatColor.RED
-                                                + "Please login before changing your password."
-                                );
+                                plugin.getMessageManager().send(player, "messages.password-change-not-authenticated");
 
                         case WRONG_PASSWORD ->
-                                player.sendMessage(
-                                        ChatColor.RED
-                                                + "Your old password is incorrect."
-                                );
+                                plugin.getMessageManager().send(player, "messages.old-password-wrong");
 
                         case INVALID_PASSWORD ->
-                                player.sendMessage(
-                                        ChatColor.RED
-                                                + "New password must be at least 8 characters."
-                                );
+                                plugin.getMessageManager().send(player, "messages.new-password-invalid");
 
                         case SAME_PASSWORD ->
-                                player.sendMessage(
-                                        ChatColor.RED
-                                                + "New password must be different from old password."
-                                );
+                                plugin.getMessageManager().send(player, "messages.same-password");
 
                         case NOT_REGISTERED ->
-                                player.sendMessage(
-                                        ChatColor.RED
-                                                + "Account not found."
-                                );
+                                plugin.getMessageManager().send(player, "messages.account-not-found");
 
                         case DATABASE_ERROR ->
-                                player.sendMessage(
-                                        ChatColor.RED
-                                                + "Password update failed. Your old password remains unchanged."
-                                );
+                                plugin.getMessageManager().send(player, "messages.password-update-failed");
 
                         default ->
-                                player.sendMessage(
-                                        ChatColor.RED
-                                                + "Password change failed."
-                                );
+                                plugin.getMessageManager().send(player, "messages.password-change-failed");
                     }
 
                 } finally {

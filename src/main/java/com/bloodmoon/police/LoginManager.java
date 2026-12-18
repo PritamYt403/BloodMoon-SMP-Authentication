@@ -120,10 +120,7 @@ public final class LoginManager implements CommandExecutor {
                                                                     + uuid + ": " + failureError
                                                     );
                                                     player.kickPlayer(
-                                                            ChatColor.RED
-                                                                    + "Authentication temporarily unavailable.\n"
-                                                                    + ChatColor.YELLOW
-                                                                    + "Please contact an administrator."
+                                                            plugin.getMessageManager().get("messages.unavailable")
                                                     );
                                                     releaseRequest(uuid, requestToken);
                                                     return;
@@ -241,8 +238,6 @@ public final class LoginManager implements CommandExecutor {
             UUID requestToken,
             LoginAttemptManager.FailureResult failureResult
     ) {
-        plugin.getMessageManager().send(player, "messages.wrong-password");
-
         switch (failureResult.status()) {
             case ATTEMPT_RECORDED ->
                     plugin.getMessageManager().send(player, "messages.attempts-remaining",

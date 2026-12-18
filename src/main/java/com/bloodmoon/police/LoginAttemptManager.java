@@ -209,7 +209,10 @@ public final class LoginAttemptManager {
                             + exception.getMessage()
             );
 
+            // The expiry has passed, so the old attempt count
+            // must not affect the player's next login session.
             lockouts.remove(uuid, expiry);
+            attempts.remove(uuid);
 
             return LockoutStatus.NOT_LOCKED;
         }
@@ -305,10 +308,13 @@ public final class LoginAttemptManager {
 
                 } catch (SQLException exception) {
 
+                    // Always clear the in-memory attempt count after
+                    // a successful login, even if DB cleanup fails.
+                    attempts.remove(uuid);
                     lockouts.remove(uuid);
 
                     plugin.getLogger().severe(
-                            "Could not clear authentication lockout for "
+                            "Could not clear login lockout from database for "
                                     + uuid + ": "
                                     + exception.getMessage()
                     );

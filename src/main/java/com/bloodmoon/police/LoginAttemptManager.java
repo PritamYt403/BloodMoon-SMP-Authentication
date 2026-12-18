@@ -480,51 +480,22 @@ public final class LoginAttemptManager {
     }
 
     public void notifyLockedOut(Player player) {
-
         if (player == null || !player.isOnline()) {
             return;
         }
 
         UUID uuid = player.getUniqueId();
-
-        long expiry = lockouts.getOrDefault(
-                uuid,
-                Long.MAX_VALUE
-        );
+        long expiry = lockouts.getOrDefault(uuid, Long.MAX_VALUE);
 
         if (expiry == Long.MAX_VALUE) {
-            player.sendMessage(
-                    ChatColor.RED
-                            + "Authentication is temporarily unavailable."
-            );
-
-            player.sendMessage(
-                    ChatColor.YELLOW
-                            + "Please contact an administrator."
-            );
-
+            plugin.getMessageManager().send(player, "messages.unavailable");
             return;
         }
 
-        long remainingMillis =
-                expiry - System.currentTimeMillis();
-
-        long remainingSeconds = Math.max(
-                1,
-                (remainingMillis + 999) / 1000
-        );
-
-        player.sendMessage(
-                ChatColor.RED
-                        + "Authentication is temporarily locked!"
-        );
-
-        player.sendMessage(
-                ChatColor.YELLOW
-                        + "Try again in "
-                        + remainingSeconds
-                        + " seconds."
-        );
+        long remainingMillis = expiry - System.currentTimeMillis();
+        long remainingSeconds = Math.max(1, (remainingMillis + 999) / 1000);
+        plugin.getMessageManager().send(player, "messages.lockout-active",
+                "seconds", remainingSeconds);
     }
 
     public void shutdownAndAwait() {

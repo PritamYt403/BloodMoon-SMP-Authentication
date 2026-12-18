@@ -38,14 +38,12 @@ public final class LoginManager implements CommandExecutor {
             String[] args
     ) {
         if (!(sender instanceof Player player)) {
-            sender.sendMessage("Players only.");
+            plugin.getMessageManager().send(sender, "messages.player-only");
             return true;
         }
 
         if (args.length != 1) {
-            player.sendMessage(
-                    ChatColor.RED + "Usage: /login <password>"
-            );
+            plugin.getMessageManager().send(player, "messages.usage-login");
             return true;
         }
 
@@ -57,18 +55,13 @@ public final class LoginManager implements CommandExecutor {
                 loginAttemptManager.beginAttempt(uuid);
 
         if (requestToken == null) {
-            player.sendMessage(
-                    ChatColor.YELLOW
-                            + "An authentication request is already processing."
-            );
+            plugin.getMessageManager().send(player, "messages.request-processing");
             return true;
         }
 
         String password = args[0];
 
-        player.sendMessage(
-                ChatColor.YELLOW + "Checking your password..."
-        );
+        plugin.getMessageManager().send(player, "messages.checking-password");
 
         loginAttemptManager.checkLockoutAsync(uuid)
                 .whenComplete((lockoutStatus, lockoutError) -> {
@@ -86,10 +79,7 @@ public final class LoginManager implements CommandExecutor {
                                             + uuid + ": " + lockoutError
                             );
 
-                            player.sendMessage(
-                                    ChatColor.RED
-                                            + "Authentication is temporarily unavailable."
-                            );
+                            plugin.getMessageManager().send(player, "messages.unavailable");
 
                             releaseRequest(uuid, requestToken);
                             return;
@@ -168,10 +158,7 @@ public final class LoginManager implements CommandExecutor {
                                                     "Unexpected asynchronous login failure for "
                                                             + uuid + ": " + error
                                             );
-                                            player.sendMessage(
-                                                    ChatColor.RED
-                                                            + "Login failed due to an internal error."
-                                            );
+                                            plugin.getMessageManager().send(player, "messages.internal-login-error");
                                             releaseRequest(uuid, requestToken);
                                             return;
                                         }
@@ -210,17 +197,8 @@ public final class LoginManager implements CommandExecutor {
                 authManager.authenticate(uuid);
                 bossBarManager.stop(player);
 
-                player.sendMessage(
-                        "§8§m--------------------------------"
-                );
-                player.sendMessage("§6§l BLOODMOON SMP");
-                player.sendMessage("§a✔ Login Successful!");
-                player.sendMessage(
-                        "§7Welcome back to BloodMoon SMP."
-                );
-                player.sendMessage(
-                        "§8§m--------------------------------"
-                );
+                plugin.getMessageManager().sendLines(player, "messages.login-success",
+                        "player", player.getName());
 
                 TitleManager.showSuccess(player);
                 playSuccessSound(player);
@@ -239,32 +217,19 @@ public final class LoginManager implements CommandExecutor {
             }
 
             case ALREADY_AUTHENTICATED ->
-                    player.sendMessage(
-                            ChatColor.YELLOW
-                                    + "You are already logged in."
-                    );
+                    plugin.getMessageManager().send(player, "messages.already-logged-in");
 
             case NOT_REGISTERED ->
-                    player.sendMessage(
-                            ChatColor.RED
-                                    + "You are not registered. Use /register."
-                    );
+                    plugin.getMessageManager().send(player, "messages.not-registered");
 
             case WRONG_PASSWORD ->
-                    player.sendMessage(
-                            ChatColor.RED + "Incorrect password."
-                    );
+                    plugin.getMessageManager().send(player, "messages.wrong-password");
 
             case DATABASE_ERROR ->
-                    player.sendMessage(
-                            ChatColor.RED
-                                    + "Database error. Contact an administrator."
-                    );
+                    plugin.getMessageManager().send(player, "messages.database-error");
 
             default ->
-                    player.sendMessage(
-                            ChatColor.RED + "Login failed."
-                    );
+                    plugin.getMessageManager().send(player, "messages.login-failed");
         }
 
         releaseRequest(uuid, requestToken);
@@ -276,36 +241,20 @@ public final class LoginManager implements CommandExecutor {
             UUID requestToken,
             LoginAttemptManager.FailureResult failureResult
     ) {
-        player.sendMessage(
-                ChatColor.YELLOW
-                        + "Incorrect password. Checking attempts..."
-        );
+        plugin.getMessageManager().send(player, "messages.wrong-password");
 
         switch (failureResult.status()) {
             case ATTEMPT_RECORDED ->
-                    player.sendMessage(
-                            ChatColor.RED
-                                    + "Incorrect password! "
-                                    + ChatColor.YELLOW
-                                    + failureResult.attemptsRemaining()
-                                    + ChatColor.GRAY
-                                    + " attempts remaining."
-                    );
+                    plugin.getMessageManager().send(player, "messages.attempts-remaining",
+                            "remaining", failureResult.attemptsRemaining());
 
             case LOCKED -> player.kickPlayer(
-                    ChatColor.RED
-                            + "Too many incorrect attempts!\n"
-                            + ChatColor.YELLOW
-                            + "Login and registration are locked for "
-                            + failureResult.lockoutSeconds()
-                            + " seconds."
+                    plugin.getMessageManager().get("messages.lockout-kick",
+                            "seconds", failureResult.lockoutSeconds())
             );
 
             case UNAVAILABLE -> player.kickPlayer(
-                    ChatColor.RED
-                            + "Authentication temporarily unavailable.\n"
-                            + ChatColor.YELLOW
-                            + "Please contact an administrator."
+                    plugin.getMessageManager().get("messages.unavailable")
             );
         }
 

@@ -93,17 +93,17 @@ public final class LoginListener implements Listener {
 
                         if (registered) {
 
-                            player.sendMessage(plugin.getMessageManager().prefix()
-                                    + " &8» &c⚔ &fLogin required. &7You have &c" + timeoutSeconds
-                                    + "s&7 to authenticate. Use &c/login <password>&7.");
+                            player.sendMessage(plugin.getMessageManager().prefix() + " &8» "
+                                    + plugin.getMessageManager().get("messages.login-join",
+                                            "seconds", timeoutSeconds));
 
                             TitleManager.showLogin(player);
 
                         } else {
 
-                            player.sendMessage(plugin.getMessageManager().prefix()
-                                    + " &8» &c✦ &fRegistration required. &7You have &c" + timeoutSeconds
-                                    + "s&7 to secure your account. Use &c/register <password> <confirm>&7.");
+                            player.sendMessage(plugin.getMessageManager().prefix() + " &8» "
+                                    + plugin.getMessageManager().get("messages.register-join",
+                                            "seconds", timeoutSeconds));
 
                             TitleManager.showRegister(player);
                         }

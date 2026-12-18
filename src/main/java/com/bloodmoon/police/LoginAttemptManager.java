@@ -376,9 +376,15 @@ public final class LoginAttemptManager {
                     return CompletableFuture.completedFuture(true);
                 }
 
-                // Invalidate password checks still completing from an older
-                // connection before clearing the current failure state.
-                attemptStateVersions.merge(uuid, 1L, Long::sum);
+                // Invalidate only checks that are still in flight.
+                // With no pending checks, keeping a version entry would leak
+                // one UUID for every successful registration or login.
+                if (pendingPasswordChecks.getOrDefault(uuid, 0) > 0) {
+                    attemptStateVersions.merge(uuid, 1L, Long::sum);
+                } else {
+                    attemptStateVersions.remove(uuid);
+                }
+
                 attempts.remove(uuid);
                 lockouts.remove(uuid);
             }

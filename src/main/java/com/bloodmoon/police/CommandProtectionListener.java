@@ -1,4 +1,3 @@
-
 package com.bloodmoon.police;
 
 import org.bukkit.entity.Player;
@@ -13,6 +12,7 @@ import java.util.Set;
 
 public final class CommandProtectionListener implements Listener {
 
+    private final BloodMoonPolice plugin;
     private final AuthManager authManager;
 
     private static final Set<String> ALLOWED_COMMANDS = Set.of(
@@ -22,7 +22,11 @@ public final class CommandProtectionListener implements Listener {
             "changepass"
     );
 
-    public CommandProtectionListener(AuthManager authManager) {
+    public CommandProtectionListener(
+            BloodMoonPolice plugin,
+            AuthManager authManager
+    ) {
+        this.plugin = plugin;
         this.authManager = authManager;
     }
 
@@ -58,10 +62,7 @@ public final class CommandProtectionListener implements Listener {
 
         if (!ALLOWED_COMMANDS.contains(command)) {
             event.setCancelled(true);
-
-            player.sendMessage(
-                    "§c[BLOODMOON] §fYou must login or register first."
-            );
+            plugin.getMessageManager().send(player, "messages.chat-blocked");
         }
     }
 
@@ -73,11 +74,8 @@ public final class CommandProtectionListener implements Listener {
             return;
         }
 
-        // Hide every command except authentication commands.
-        event.getCommands().removeIf(command -> {
-            String label = command.toLowerCase(Locale.ROOT);
-
-            return !ALLOWED_COMMANDS.contains(label);
-        });
+        event.getCommands().removeIf(command ->
+                !ALLOWED_COMMANDS.contains(command.toLowerCase(Locale.ROOT))
+        );
     }
 }

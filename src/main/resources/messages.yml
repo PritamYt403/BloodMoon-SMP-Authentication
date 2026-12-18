@@ -4,6 +4,8 @@
 prefix: "&8[&4☠ &cʙʟᴏᴏᴅᴍᴏᴏɴ &8┃ &cᴀᴜᴛʜ ɢᴜᴀʀᴅ&8]"
 
 messages:
+  login-join: "&c⚔ &fLogin required. &7You have &c{seconds}s&7 to authenticate. Use &c/login <password>&7."
+  register-join: "&c✦ &fRegistration required. &7You have &c{seconds}s&7 to secure your account. Use &c/register <password> <confirm>&7."
   player-only: "&c✖ &fThis command can only be used in-game."
   usage-login: "&c⚔ &fUsage: &c/login <password>"
   usage-register: "&c⚔ &fUsage: &c/register <password> <confirm>"

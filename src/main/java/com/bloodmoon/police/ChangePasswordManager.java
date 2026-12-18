@@ -49,6 +49,9 @@ public final class ChangePasswordManager implements CommandExecutor {
 
         UUID uuid = player.getUniqueId();
 
+        long generation =
+                loginAttemptManager.getConnectionGeneration(uuid);
+
         if (!loginAttemptManager.beginAttempt(uuid)) {
             player.sendMessage(
                     ChatColor.YELLOW
@@ -70,9 +73,9 @@ public final class ChangePasswordManager implements CommandExecutor {
                 newPassword
         ).whenComplete((result, error) -> {
 
-            runOnMainThread(uuid, () -> {
+            runOnMainThread(() -> {
 
-                if (!player.isOnline()) {
+                if (!isCurrentConnection(player, generation)) {
                     loginAttemptManager.endAttempt(uuid);
                     return;
                 }
@@ -159,10 +162,21 @@ public final class ChangePasswordManager implements CommandExecutor {
         return true;
     }
 
-    private void runOnMainThread(UUID uuid, Runnable task) {
+    private boolean isCurrentConnection(
+            Player player,
+            long generation
+    ) {
+        return plugin.isEnabled()
+                && player.isOnline()
+                && loginAttemptManager.isCurrentConnection(
+                        player.getUniqueId(),
+                        generation
+                );
+    }
+
+    private void runOnMainThread(Runnable task) {
 
         if (!plugin.isEnabled()) {
-            loginAttemptManager.endAttempt(uuid);
             return;
         }
 
@@ -170,7 +184,10 @@ public final class ChangePasswordManager implements CommandExecutor {
             Bukkit.getScheduler().runTask(plugin, task);
 
         } catch (IllegalPluginAccessException exception) {
-            loginAttemptManager.endAttempt(uuid);
+            plugin.getLogger().warning(
+                    "Could not schedule password change response: "
+                            + exception.getMessage()
+            );
         }
     }
 }
